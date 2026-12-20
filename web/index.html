@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isleforge: a year of GitHub activity as a floating archipelago</title>
+<meta name="description" content="An interactive 3D archipelago generated from a year of GitHub contributions. Made by Prem Patel.">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="styles.css">
+<link rel="modulepreload" href="vendor/three.module.js">
+</head>
+<body>
+<a class="skip" href="#controls">Skip to controls</a>
+<header class="top">
+  <div class="brand">
+    <h1>Isleforge</h1>
+    <p class="who"><span id="who">Loading…</span> <span id="range" class="muted"></span></p>
+  </div>
+  <p id="sample-badge" class="badge" hidden>SAMPLE DATA</p>
+</header>
+
+<main>
+  <div class="stage">
+    <canvas id="world" tabindex="0" role="application" aria-roledescription="3D archipelago"
+      aria-label="3D archipelago of daily contributions. Arrow keys move between days, Q and E rotate, plus and minus zoom."
+      aria-describedby="world-help"></canvas>
+    <div id="tooltip" class="tooltip" role="status" hidden></div>
+    <noscript><p class="fallback">This page needs JavaScript for the 3D view. Here is the static image instead:<br><img src="../assets/isleforge.svg" alt="Isleforge archipelago"></p></noscript>
+    <div id="fallback" class="fallback" hidden>
+      <p>WebGL isn't available here, so this is the static image instead.</p>
+      <img src="../assets/isleforge.svg" alt="Static Isleforge archipelago image" width="1200" height="630">
+    </div>
+  </div>
+
+  <aside class="panel" aria-labelledby="stats-h">
+    <h2 id="stats-h">Stats <span id="stats-scope" class="muted"></span></h2>
+    <dl class="stats">
+      <div><dt>Contributions</dt><dd id="s-total">–</dd></div>
+      <div><dt>Longest streak</dt><dd id="s-longest">–</dd></div>
+      <div><dt>Current streak</dt><dd id="s-current">–</dd></div>
+      <div><dt>Best day</dt><dd id="s-best">–</dd></div>
+      <div><dt>Active days</dt><dd id="s-active">–</dd></div>
+    </dl>
+
+    <h2>Activity mix <span class="muted">· crystal colours</span></h2>
+    <ul id="mix" class="mix"></ul>
+
+    <h2>Legend</h2>
+    <ul class="legend">
+      <li><span class="sw sw-water"></span>Still water: a quiet day</li>
+      <li><span class="sw sw-ramp"></span>Taller, darker hex: a busier day</li>
+      <li><span class="sw sw-spire"></span>Crystal spire with a beacon: a big day</li>
+      <li><span class="sw sw-lantern"></span>Lanterns: current streak</li>
+      <li><span class="sw sw-aurora"></span>Aurora: longest streak</li>
+    </ul>
+    <p class="note">Each island is one week: Sunday sits in the centre, and Monday to Saturday run clockwise from the back. Follow the islands row by row: the oldest week is at the back left, and the newest is in the front row.</p>
+  </aside>
+</main>
+
+<section id="controls" class="controls" aria-label="World controls">
+  <div class="group">
+    <button id="play" type="button" aria-pressed="false">▶ Time-lapse</button>
+    <label for="weeks" class="slider-label">Weeks shown <output id="weeks-out" for="weeks">52</output></label>
+    <input id="weeks" type="range" min="1" max="52" step="1" value="52">
+  </div>
+  <div class="group">
+    <button id="mode" type="button" aria-pressed="false">☾ Night</button>
+    <button id="rot-l" type="button" aria-label="Rotate left">⟲</button>
+    <button id="rot-r" type="button" aria-label="Rotate right">⟳</button>
+    <button id="zoom-in" type="button" aria-label="Zoom in">＋</button>
+    <button id="zoom-out" type="button" aria-label="Zoom out">－</button>
+    <button id="reset" type="button">Reset view</button>
+  </div>
+  <p id="world-help" class="help">Drag to orbit, scroll or pinch to zoom, hover a hex for its date. Keyboard: focus the world, then use the arrow keys to move by day (left and right) or by week (up and down), Q and E to rotate, and + and − to zoom.</p>
+</section>
+
+<p id="live" class="sr-only" aria-live="polite"></p>
+
+<footer class="foot">
+  <p>Built by <a href="https://github.com/PatelPrem21">Prem Patel</a> · <a href="https://github.com/PatelPrem21/isleforge">Source (MIT)</a> · Uses three.js 0.187.0 (MIT), vendored.</p>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
