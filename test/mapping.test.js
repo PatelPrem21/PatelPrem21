@@ -1,16 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalisedHeight, levelFor, heightFor, glowFor, pickLandmarks, activityMix, buildWorld } from '../src/mapping.js';
+import { normalisedHeight, levelFor, heightFor, floorsFor, pickLandmarks, activityMix, buildWorld, blockPosition, lotOffset, PARK_H } from '../src/mapping.js';
 import { computeStats } from '../src/stats.js';
 import { sampleWorld } from '../src/data/sample.js';
 import { normalize } from '../src/data/normalize.js';
 
-test('quiet days are flat, calm and level 0', () => {
+test('quiet days are calm parks at level 0, not holes', () => {
   assert.equal(normalisedHeight(0, 10), 0);
   assert.equal(levelFor(0, 10), 0);
-  assert.equal(glowFor(0, 10), 0);
-  assert.ok(heightFor(0, 10) > 0, 'quiet tiles still exist (water), not holes');
+  assert.equal(floorsFor(0, 10), 0);
+  assert.equal(heightFor(0, 10), PARK_H);
+  assert.ok(heightFor(0, 10) > 0);
   assert.ok(heightFor(0, 10) < heightFor(1, 10));
+});
+
+test('storeys: at least 1 for any activity, ~40 at the p95 day, capped at 60', () => {
+  assert.equal(floorsFor(1, 12) >= 1, true);
+  assert.equal(floorsFor(12, 12), 40);
+  assert.equal(floorsFor(1e6, 12), 60);
+  let prev = 0;
+  for (let c = 0; c <= 300; c++) { const f = floorsFor(c, 12); assert.ok(f >= prev); prev = f; }
 });
 
 test('height grows monotonically with count', () => {
@@ -54,11 +63,33 @@ test('activityMix shares sum to 1 and pick a dominant type', () => {
   assert.equal(activityMix({}).dominant, null);
 });
 
-test('buildWorld places every day on a week island with valid features', () => {
+test('blocks follow a serpentine so consecutive weeks are neighbours', () => {
+  for (let w = 0; w < 51; w++) {
+    const a = blockPosition(w, 6); const b = blockPosition(w + 1, 6);
+    const dCol = Math.abs(a.col - b.col); const dRow = Math.abs(a.row - b.row);
+    assert.equal(dCol + dRow, 1, `week ${w} → ${w + 1}`);
+  }
+});
+
+test('lots are distinct and inside the block (4 back, 3 front, 1 plaza)', () => {
+  const seen = new Set();
+  for (let s = 0; s < 8; s++) {
+    const o = lotOffset(s);
+    assert.ok(Math.abs(o.dx) <= 1.5 && Math.abs(o.dz) <= 0.5);
+    seen.add(`${o.dx},${o.dz}`);
+  }
+  assert.equal(seen.size, 8);
+});
+
+test('buildWorld places every day on a lot in its week block with valid features', () => {
   const w = buildWorld(sampleWorld());
   assert.equal(w.tiles.length, w.stats.activeDays + w.stats.quietDays);
-  assert.equal(w.islands.length, 52);
+  assert.equal(w.weeks, 52);
+  assert.equal(w.blocks.length, 54);
+  assert.equal(w.blocks.filter((b) => b.isPark).length, 2);
   assert.ok(w.tiles.every((t) => t.dow >= 0 && t.dow < 7 && t.week < 52));
+  const spots = new Set(w.tiles.map((t) => `${t.x.toFixed(3)},${t.z.toFixed(3)}`));
+  assert.equal(spots.size, w.tiles.length, 'no two days share a lot');
   assert.ok(w.landmarks.length >= 3 && w.landmarks.length <= 7);
   assert.equal(w.tiles.filter((t) => t.currentStreak).length, w.stats.currentStreak.length);
   assert.equal(w.tiles.filter((t) => t.longestStreak).length, w.stats.longestStreak.length);

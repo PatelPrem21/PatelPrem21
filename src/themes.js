@@ -1,61 +1,74 @@
-// Isleforge themes. Each theme defines the sky, island rock, water for quiet
-// days, a 4-step terrain ramp and the four activity-mix hues.
-// `tidewater` uses a transparent background with outlined shapes and
-// text on solid chips, so it reads on GitHub light AND dark.
+// Isleforge city themes. Each theme sets the sky, island ground, streets,
+// parks, the four building materials (one per activity type) and lighting.
+// `tidewater` uses a transparent background, outlined shapes and text on
+// solid chips, so it reads on GitHub light AND dark.
 
 export const MIX_KEYS = ['commits', 'pullRequests', 'issues', 'reviews'];
 export const MIX_LABELS = { commits: 'Commits', pullRequests: 'Pull requests', issues: 'Issues', reviews: 'Reviews' };
+export const MATERIAL_LABELS = { glass: 'Glass', brick: 'Brick', terracotta: 'Terracotta', stone: 'Stone' };
+const MATERIAL_OF = { commits: 'glass', pullRequests: 'brick', issues: 'terracotta', reviews: 'stone' };
 
 export const THEMES = {
   dawn: {
     label: 'Dawn (light)',
-    background: ['#fbf4ea', '#e4eef6'],
+    night: false,
+    background: ['#f7efe3', '#dce9f3'],
     transparent: false,
-    cloud: '#ffffff',
-    rock: ['#b9a58f', '#9c8770', '#7d6a56'], // top-edge, left face, right face of the island base
-    water: '#9cc7d6',
-    ramp: ['#a7cf8a', '#77b46a', '#4f9a5c', '#2f7a52'],
-    mix: { commits: '#3f8f4f', pullRequests: '#c98416', issues: '#cf5a48', reviews: '#2f7fb8' },
-    lantern: '#e8a317',
-    aurora: ['#7fd1c7', '#b49be6'],
-    text: '#2a241d',
-    subtext: '#5d5246',
-    chip: '#fffaf2',
-    outline: 'none',
+    water: '#8fbfd2', waterDeep: '#6aa3bd', sand: '#e6d6b4', ground: '#cfc6b4', cliff: '#a8987f',
+    asphalt: '#5d636b', lane: '#e9e4d6', sidewalk: '#cbc5ba', grass: '#8dbf6a',
+    trees: ['#4f8a45', '#6aa35a', '#3f7a3c'], trunk: '#6b5040',
+    materials: {
+      glass: { wall: '#5f8fa8', win: '#a9d0e3', frame: '#47697c' },
+      brick: { wall: '#a35d44', win: '#3e4a55', frame: '#7c4332' },
+      terracotta: { wall: '#cf9466', win: '#45535e', frame: '#a8714b' },
+      stone: { wall: '#dcd4c4', win: '#4d5c68', frame: '#b4ab9a' },
+    },
+    roof: '#8b9096', plant: '#a3a8ae', litWindow: '#ffd98a', litShare: 0.04,
+    lamp: '#f2b33d', rail: '#2fa39a', aviation: '#e0453a', spire: '#c9ced4',
+    text: '#2a241d', subtext: '#5d5246', chip: '#fffaf2', outline: 'none',
   },
   nightfall: {
     label: 'Nightfall (dark)',
-    background: ['#0b1124', '#1d2550'],
+    night: true,
+    background: ['#070b1a', '#1a2350'],
     transparent: false,
-    cloud: '#2b3566',
-    rock: ['#3b3f63', '#2b2e4c', '#1f2139'],
-    water: '#2c4f7c',
-    ramp: ['#3f7d6b', '#3fa58a', '#5fd0a8', '#a6f5d6'],
-    mix: { commits: '#5fd08a', pullRequests: '#ffb84d', issues: '#ff7a6b', reviews: '#6cc4ff' },
-    lantern: '#ffd36b',
-    aurora: ['#62f0c8', '#a77bff'],
-    text: '#eef1ff',
-    subtext: '#b3bbe0',
-    chip: '#141a36',
-    outline: 'none',
+    water: '#16264a', waterDeep: '#0e1a36', sand: '#3d3d55', ground: '#2a2d45', cliff: '#1d1f33',
+    asphalt: '#1d2133', lane: '#5a5f78', sidewalk: '#2f3350', grass: '#24473a',
+    trees: ['#1f3d30', '#2a5040', '#183327'], trunk: '#2b2230',
+    materials: {
+      glass: { wall: '#25415a', win: '#3a6585', frame: '#1a2e42' },
+      brick: { wall: '#4f2c27', win: '#1c2230', frame: '#3a201c' },
+      terracotta: { wall: '#5e4232', win: '#1d2430', frame: '#46301f' },
+      stone: { wall: '#5a5870', win: '#1e2534', frame: '#44425a' },
+    },
+    roof: '#2c3048', plant: '#3a3f5c', litWindow: '#ffd27a', litShare: 0.55,
+    lamp: '#ffd36b', rail: '#4ff0d0', aviation: '#ff4d40', spire: '#8f98c0',
+    text: '#eef1ff', subtext: '#b3bbe0', chip: '#141a36', outline: 'none',
   },
   tidewater: {
     label: 'Tidewater (light + dark safe)',
+    night: false,
     background: ['#00000000', '#00000000'],
     transparent: true,
-    cloud: '#8fa3b8',
-    rock: ['#8d7f71', '#6f6255', '#55493e'],
-    water: '#6aa3bd',
-    ramp: ['#8cc07a', '#5ea866', '#3f8c5a', '#2b6f4f'],
-    mix: { commits: '#3e9b55', pullRequests: '#d08a16', issues: '#d45d4a', reviews: '#3383c4' },
-    lantern: '#e09a12',
-    aurora: ['#4fc2b3', '#9a7fe0'],
-    text: '#1d2733',
-    subtext: '#334155',
-    chip: '#f3f6f9',
-    outline: '#1d2733',
+    water: '#6aa3bd', waterDeep: '#4f8aa6', sand: '#d8c7a2', ground: '#b9ad97', cliff: '#8d7f6a',
+    asphalt: '#59606a', lane: '#e2ddd0', sidewalk: '#b8b2a6', grass: '#7cb35d',
+    trees: ['#3f8a45', '#5ea866', '#2f6f3c'], trunk: '#5e4636',
+    materials: {
+      glass: { wall: '#4f86a6', win: '#9ccbe2', frame: '#3b6680' },
+      brick: { wall: '#a0553c', win: '#36424d', frame: '#7a3f2c' },
+      terracotta: { wall: '#c88456', win: '#3c4a55', frame: '#a0663f' },
+      stone: { wall: '#d2c9b6', win: '#45545f', frame: '#a99f8b' },
+    },
+    roof: '#7d838b', plant: '#979ca3', litWindow: '#ffd27a', litShare: 0.06,
+    lamp: '#e09a12', rail: '#1f9e92', aviation: '#d8392e', spire: '#b8bec6',
+    text: '#1d2733', subtext: '#334155', chip: '#f3f6f9', outline: '#1d2733',
   },
 };
+
+// Legend colours for the activity mix = the wall colour of that activity's material.
+for (const t of Object.values(THEMES)) {
+  t.mix = Object.fromEntries(MIX_KEYS.map((k) => [k, t.materials[MATERIAL_OF[k]].wall]));
+}
 
 export const DEFAULT_THEME = 'tidewater';
 

@@ -12,7 +12,9 @@ function nonNegInt(v) {
  * Build the canonical world-data object used by every renderer.
  * Missing days inside [from, to] are filled with 0; days outside are dropped.
  */
-export function normalize({ user, isSample, from, to, days, totals, generatedAt }) {
+export function normalize({ user, isSample, from, to, range, days, totals, generatedAt }) {
+  from ??= range?.from;
+  to ??= range?.to;
   parseISODate(from);
   parseISODate(to);
   if (from > to) throw new Error('from must be <= to');

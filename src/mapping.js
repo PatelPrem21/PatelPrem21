@@ -1,4 +1,4 @@
-// Isleforge's mapping from activity to world features. Shared by the SVG
+// Isleforge's mapping from activity to the city. Shared by the SVG
 // renderer and the 3D page so both always tell the same story.
 
 import { computeStats } from './stats.js';
@@ -28,14 +28,21 @@ export function levelFor(count, scale) {
   return 4;
 }
 
-/** World-unit height of a tile. Quiet days sit slightly lower as calm water. */
-export function heightFor(count, scale) {
-  if (!(count > 0)) return 0.12;
-  return 0.32 + 1.3 * normalisedHeight(count, scale);
+/** World units per storey, and the extra height of a ground-floor storefront. */
+export const FLOOR_H = 0.12;
+export const GROUND_EXTRA = 0.05;
+export const PARK_H = 0.04;
+
+/** Storeys for a day: 0 for quiet days (a park), about 40 at your p95 day, capped at 60. */
+export function floorsFor(count, scale) {
+  if (!(count > 0)) return 0;
+  return Math.min(60, Math.max(1, Math.round(1 + 39 * normalisedHeight(count, scale) ** 1.35)));
 }
 
-export function glowFor(count, scale) {
-  return levelFor(count, scale) / 4;
+/** World-unit height of a lot: a low grass slab for parks, otherwise the building's height. */
+export function heightFor(count, scale) {
+  const floors = floorsFor(count, scale);
+  return floors === 0 ? PARK_H : floors * FLOOR_H + GROUND_EXTRA;
 }
 
 /** Top 3 days plus any day ≥ 2.5× p95, capped, returned in date order. */
@@ -55,44 +62,42 @@ export function activityMix(totals) {
   return { sum, shares, dominant };
 }
 
-/** Islands per row of the serpentine layout. */
-export const ROW_LENGTH = 13;
-export const HEX_R = 0.5; // circumradius of one day-hex
-const HEX_STEP = Math.sqrt(3) * HEX_R;
+/** City grid: blocks per row, lot size and street width (world units). */
+export const CITY_COLS = 9;
+export const LOT = 1;
+export const STREET = 1.1;
+export const BLOCK_W = 4 * LOT + STREET;
+export const BLOCK_D = 2 * LOT + STREET;
 
 /**
- * Island layout: one island per week, laid out as a winding path of rows
- * (boustrophedon), oldest week at the back-left, the current week at the front.
- * A small deterministic jitter keeps it organic.
+ * One city block per week, laid out row by row in a serpentine so that
+ * consecutive weeks are always neighbours: the oldest week is at the back left.
  */
-export function islandPosition(week, weeks) {
-  const rows = Math.max(1, Math.ceil(weeks / ROW_LENGTH));
-  const row = Math.floor(week / ROW_LENGTH);
-  const col = week % ROW_LENGTH;
-  const dirCol = row % 2 === 0 ? col : ROW_LENGTH - 1 - col;
-  const jx = Math.sin(week * 12.9898) * 0.35;
-  const jz = Math.sin(week * 78.233) * 0.45;
+export function blockPosition(week, rows) {
+  const row = Math.floor(week / CITY_COLS);
+  const c = week % CITY_COLS;
+  const col = row % 2 === 0 ? c : CITY_COLS - 1 - c;
   return {
-    x: (dirCol - (ROW_LENGTH - 1) / 2) * 3.25 + jx,
-    z: (row - (rows - 1) / 2) * 4.4 + jz + Math.sin((dirCol / (ROW_LENGTH - 1)) * Math.PI) * 0.6,
-    y: Math.sin(week * 3.17) * 0.25, // islands float at slightly different levels
-    bob: (week * 0.37) % 1, // phase for floating animation
+    x: (col - (CITY_COLS - 1) / 2) * BLOCK_W,
+    z: (row - (rows - 1) / 2) * BLOCK_D,
+    row,
+    col,
   };
 }
 
 /**
- * Days on an island form a hex "flower": Sunday in the centre,
- * Monday..Saturday clockwise around it starting at the back.
+ * Lots inside a block: back row Sunday–Wednesday, front row Thursday–Saturday
+ * (left to right), and the front-right corner is a small public plaza.
  */
-export function hexOffset(dow) {
-  if (dow === 0) return { dx: 0, dz: 0 };
-  const a = (-90 + (dow - 1) * 60) * (Math.PI / 180);
-  return { dx: Math.cos(a) * HEX_STEP, dz: Math.sin(a) * HEX_STEP };
+export function lotOffset(slot) {
+  const front = slot >= 4 ? 1 : 0;
+  const c = front ? slot - 4 : slot;
+  return { dx: (c - 1.5) * LOT, dz: (front - 0.5) * LOT };
 }
 
 /**
  * Build the full world model from normalised data.
- * Each tile knows its week (island), weekday, level, height and features.
+ * Each tile is one lot: it knows its week (block), weekday, level, floors and features.
  */
 export function buildWorld(data) {
   const days = data.days;
@@ -103,15 +108,19 @@ export function buildWorld(data) {
 
   const firstDow = days.length ? parseISODate(days[0].date).getUTCDay() : 0;
   const weeks = Math.ceil((days.length + firstDow) / 7);
-  const islands = Array.from({ length: weeks }, (_, w) => ({ week: w, ...islandPosition(w, weeks), total: 0, start: null }));
+  const rows = Math.max(1, Math.ceil(weeks / CITY_COLS));
+  const blocks = Array.from({ length: rows * CITY_COLS }, (_, w) => ({
+    week: w, ...blockPosition(w, rows), total: 0, start: null, isPark: w >= weeks,
+  }));
 
   const tiles = days.map((d, i) => {
     const slot = i + firstDow;
     const week = Math.floor(slot / 7);
     const dow = slot % 7;
-    const isl = islands[week];
-    isl.total += d.count;
-    isl.start ??= d.date;
+    const blk = blocks[week];
+    blk.total += d.count;
+    blk.start ??= d.date;
+    const off = lotOffset(dow);
     return {
       index: i,
       date: d.date,
@@ -119,11 +128,11 @@ export function buildWorld(data) {
       week,
       dow,
       level: levelFor(d.count, scale),
+      floors: floorsFor(d.count, scale),
       height: heightFor(d.count, scale),
-      glow: glowFor(d.count, scale),
-      x: isl.x + hexOffset(dow).dx,
-      y: isl.y,
-      z: isl.z + hexOffset(dow).dz,
+      x: blk.x + off.dx,
+      y: 0,
+      z: blk.z + off.dz,
       landmark: landmarkSet.has(d.date),
       currentStreak: inRange(d.date, stats.currentStreak),
       longestStreak: inRange(d.date, stats.longestStreak),
@@ -139,7 +148,9 @@ export function buildWorld(data) {
     stats,
     scale,
     mix: activityMix(data.totals),
-    islands,
+    weeks,
+    rows,
+    blocks,
     tiles,
     landmarks: tiles.filter((t) => t.landmark),
   };

@@ -19,9 +19,18 @@ test('tidewater outline stays visible on GitHub light (#ffffff) and dark (#0d111
   const t = THEMES.tidewater;
   assert.ok(t.transparent);
   // Chips carry the text, so both page backgrounds are fine; the outline must show on white,
-  // and the mid-tone rock must show on near-black.
+  // and the island ground must stand out from near-black.
   assert.ok(contrast(t.outline, '#ffffff') >= 3);
-  assert.ok(contrast(t.rock[0], '#0d1117') >= 3);
+  assert.ok(contrast(t.ground, '#0d1117') >= 3);
+  assert.ok(contrast(t.sand, '#0d1117') >= 3);
+});
+
+test('every theme defines all four building materials and the mix legend matches them', () => {
+  for (const [name, t] of Object.entries(THEMES)) {
+    for (const m of ['glass', 'brick', 'terracotta', 'stone']) assert.ok(t.materials[m]?.wall && t.materials[m]?.win, `${name} ${m}`);
+    assert.equal(t.mix.commits, t.materials.glass.wall);
+    assert.equal(t.mix.pullRequests, t.materials.brick.wall);
+  }
 });
 
 test('mixHex blends endpoints exactly', () => {
