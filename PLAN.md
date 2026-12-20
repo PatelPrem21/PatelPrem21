@@ -1,7 +1,7 @@
 # Isleforge — Plan
 
 > Your last year of GitHub activity, turned into a floating archipelago.
-> Author: Prem Patel (GitHub: PatelPrem21) · MIT · Status: **plan, awaiting OK**
+> Author: Prem Patel (GitHub: PatelPrem21) · MIT · Status: **approved 2026-12-20, v1 built**
 
 ## Decisions from Step 0
 
