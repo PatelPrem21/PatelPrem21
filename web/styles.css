@@ -6,11 +6,11 @@
   --line: #dccfbd;
   --accent: #2f7a52;
   --focus: #1f5fbf;
-  --water: #9cc7d6;
-  --ramp: linear-gradient(90deg, #a7cf8a, #2f7a52);
-  --lantern: #e8a317;
-  --aurora: linear-gradient(90deg, #7fd1c7, #b49be6);
-  --spire: #3f8f4f;
+  --water: #8dbf6a;
+  --ramp: linear-gradient(90deg, #dcd4c4, #5f8fa8);
+  --lantern: #f2b33d;
+  --aurora: linear-gradient(90deg, #2fa39a, #2fa39a);
+  --spire: #e0453a;
   color-scheme: light;
 }
 body.night {
@@ -21,11 +21,11 @@ body.night {
   --line: #2c3566;
   --accent: #5fd0a8;
   --focus: #ffd36b;
-  --water: #2c4f7c;
-  --ramp: linear-gradient(90deg, #3f7d6b, #a6f5d6);
+  --water: #24473a;
+  --ramp: linear-gradient(90deg, #5a5870, #ffd27a);
   --lantern: #ffd36b;
-  --aurora: linear-gradient(90deg, #62f0c8, #a77bff);
-  --spire: #5fd08a;
+  --aurora: linear-gradient(90deg, #4ff0d0, #4ff0d0);
+  --spire: #ff4d40;
   color-scheme: dark;
 }
 

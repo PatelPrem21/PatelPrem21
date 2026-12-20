@@ -4,15 +4,18 @@
 import { buildWorld } from '../src/mapping.js';
 import { computeStats } from '../src/stats.js';
 import { sampleWorld } from '../src/data/sample.js';
-import { getTheme, MIX_KEYS, MIX_LABELS } from '../src/themes.js';
+import { getTheme, MIX_KEYS, MIX_LABELS, MATERIAL_LABELS } from '../src/themes.js';
+import { MATERIAL_FOR } from '../src/city.js';
+
+const TYPOLOGY_LABELS = { low: 'low-rise', mid: 'mid-rise', office: 'office block', tower: 'tower' };
 import { formatDate, describeWorld } from '../src/svg/describe.js';
-import { IsleScene } from './scene.js';
+import { CityScene } from './city-scene.js';
 import { Orbit } from './orbit.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const HOME = { radius: 44, theta: 0, phi: 0.78 };
-const INTRO_FROM = { radius: 78, theta: -0.9, phi: 0.3 };
+const HOME = { radius: 44, theta: 0.35, phi: 0.98 };
+const INTRO_FROM = { radius: 95, theta: -0.7, phi: 0.25 };
 
 async function loadData() {
   const params = new URLSearchParams(location.search);
@@ -53,8 +56,8 @@ function renderMix(world, theme) {
     sw.className = 'sw';
     sw.style.background = theme.mix[k];
     const label = document.createElement('span');
-    label.textContent = `${MIX_LABELS[k]} ${pct}%`;
-    label.style.minWidth = '128px';
+    label.textContent = `${MIX_LABELS[k]} → ${MATERIAL_LABELS[MATERIAL_FOR[k]]} ${pct}%`;
+    label.style.minWidth = '170px';
     const bar = document.createElement('span');
     bar.className = 'bar';
     const fill = document.createElement('span');
@@ -94,8 +97,10 @@ async function main() {
     return;
   }
 
-  const scene = new IsleScene(canvas, world, themes, { reducedMotion });
-  const orbit = new Orbit(scene.camera, canvas, { target: [0, 2.5, -2.5], ...HOME });
+  const lowPower = window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+  const scene = new CityScene(canvas, world, themes, { reducedMotion, lowPower });
+  const orbit = new Orbit(scene.camera, canvas, { target: [0, 1.4, -1.6], ...HOME });
+  orbit.limits = { minRadius: 6, maxRadius: 110, minPhi: 0.2, maxPhi: 1.42 };
 
   // --- Render loop: continuous while animating, on demand otherwise; stops when hidden.
   let rafId = 0;
@@ -132,11 +137,11 @@ async function main() {
   const ro = new ResizeObserver(() => {
     const r = canvas.getBoundingClientRect();
     scene.resize(Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height)));
-    const fit = scene.fitView();
+    const fit = scene.fitView(HOME.theta);
     const atHome = Math.abs(orbit.goal.radius - orbit.home.radius) < 0.5 && Math.abs(orbit.goal.theta - orbit.home.theta) < 0.01;
     orbit.home.radius = fit.radius;
     orbit.home.theta = fit.theta;
-    orbit.limits.maxRadius = Math.max(80, fit.radius + 10);
+    orbit.limits.maxRadius = Math.max(110, fit.radius + 10);
     if (atHome) { orbit.goal.radius = fit.radius; orbit.goal.theta = fit.theta; }
     requestRender();
   });
@@ -159,7 +164,11 @@ async function main() {
     tip.replaceChildren();
     const strong = document.createElement('strong');
     strong.textContent = formatDate(tile.date);
-    const extra = [tile.landmark ? 'landmark' : '', tile.currentStreak ? 'current streak' : '', tile.longestStreak ? 'longest streak' : ''].filter(Boolean).join(', ');
+    const spec = scene.specs[tile.index];
+    const kind = spec.typology === 'park'
+      ? 'park'
+      : `${MATERIAL_LABELS[spec.material].toLowerCase()} ${TYPOLOGY_LABELS[spec.typology]}, ${tile.floors} storey${tile.floors === 1 ? '' : 's'}`;
+    const extra = [kind, tile.landmark ? 'landmark' : '', tile.currentStreak ? 'current streak' : '', tile.longestStreak ? 'longest streak' : ''].filter(Boolean).join(', ');
     tip.append(strong, document.createTextNode(` · ${plural(tile.count, 'contribution')}${extra ? ` · ${extra}` : ''}`));
     tip.hidden = false;
   }
@@ -187,7 +196,7 @@ async function main() {
   canvas.addEventListener('pointerup', (e) => { if (orbit.dragDistance < 6) { hover = { x: e.clientX, y: e.clientY }; requestRender(); } });
 
   function selectIndex(i) {
-    const max = scene.tileMesh.count - 1;
+    const max = scene.lotPick.count - 1;
     if (max < 0) return;
     cursorIndex = Math.max(0, Math.min(max, i));
     const tile = world.tiles[cursorIndex];
@@ -197,7 +206,7 @@ async function main() {
     $('live').textContent = tip.textContent;
     requestRender();
   }
-  canvas.addEventListener('focus', () => { if (cursorIndex < 0) selectIndex(scene.tileMesh.count - 1); });
+  canvas.addEventListener('focus', () => { if (cursorIndex < 0) selectIndex(scene.lotPick.count - 1); });
   canvas.addEventListener('blur', () => { tip.hidden = true; scene.setCursor(null); cursorIndex = -1; requestRender(); });
   canvas.addEventListener('keydown', (e) => {
     const k = e.key;
@@ -240,7 +249,7 @@ async function main() {
   // --- Time-lapse
   const slider = $('weeks');
   const out = $('weeks-out');
-  const weeks = world.islands.length;
+  const weeks = world.weeks;
   slider.max = String(weeks);
   slider.value = String(weeks);
   out.textContent = String(weeks);
@@ -248,8 +257,8 @@ async function main() {
     scene.setVisibleWeeks(n);
     slider.value = String(n);
     out.textContent = String(n);
-    renderStats(world, scene.tileMesh.count);
-    if (cursorIndex >= scene.tileMesh.count) { cursorIndex = -1; scene.setCursor(null); tip.hidden = true; }
+    renderStats(world, scene.lotPick.count);
+    if (cursorIndex >= scene.lotPick.count) { cursorIndex = -1; scene.setCursor(null); tip.hidden = true; }
     requestRender();
   }
   slider.addEventListener('input', () => showWeeks(Number(slider.value)));

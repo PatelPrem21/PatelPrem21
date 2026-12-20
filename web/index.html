@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Isleforge: a year of GitHub activity as a floating archipelago</title>
-<meta name="description" content="An interactive 3D archipelago generated from a year of GitHub contributions. Made by Prem Patel.">
+<title>Isleforge: a year of GitHub activity as a 3D city</title>
+<meta name="description" content="An interactive 3D island city generated from a year of GitHub contributions. Made by Prem Patel.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="styles.css">
 <link rel="modulepreload" href="vendor/three.module.js">
@@ -21,14 +21,14 @@
 
 <main>
   <div class="stage">
-    <canvas id="world" tabindex="0" role="application" aria-roledescription="3D archipelago"
-      aria-label="3D archipelago of daily contributions. Arrow keys move between days, Q and E rotate, plus and minus zoom."
+    <canvas id="world" tabindex="0" role="application" aria-roledescription="3D city"
+      aria-label="3D city of daily contributions. Arrow keys move between days, Q and E rotate, plus and minus zoom."
       aria-describedby="world-help"></canvas>
     <div id="tooltip" class="tooltip" role="status" hidden></div>
-    <noscript><p class="fallback">This page needs JavaScript for the 3D view. Here is the static image instead:<br><img src="../assets/isleforge.svg" alt="Isleforge archipelago"></p></noscript>
+    <noscript><p class="fallback">This page needs JavaScript for the 3D view. Here is the static image instead:<br><img src="../assets/isleforge.svg" alt="Isleforge city"></p></noscript>
     <div id="fallback" class="fallback" hidden>
       <p>WebGL isn't available here, so this is the static image instead.</p>
-      <img src="../assets/isleforge.svg" alt="Static Isleforge archipelago image" width="1200" height="630">
+      <img src="../assets/isleforge.svg" alt="Static Isleforge city image" width="1200" height="630">
     </div>
   </div>
 
@@ -42,18 +42,18 @@
       <div><dt>Active days</dt><dd id="s-active">–</dd></div>
     </dl>
 
-    <h2>Activity mix <span class="muted">· crystal colours</span></h2>
+    <h2>Activity mix <span class="muted">· building materials</span></h2>
     <ul id="mix" class="mix"></ul>
 
     <h2>Legend</h2>
     <ul class="legend">
-      <li><span class="sw sw-water"></span>Still water: a quiet day</li>
-      <li><span class="sw sw-ramp"></span>Taller, darker hex: a busier day</li>
-      <li><span class="sw sw-spire"></span>Crystal spire with a beacon: a big day</li>
-      <li><span class="sw sw-lantern"></span>Lanterns: current streak</li>
-      <li><span class="sw sw-aurora"></span>Aurora: longest streak</li>
+      <li><span class="sw sw-water"></span>Park with trees: a quiet day</li>
+      <li><span class="sw sw-ramp"></span>Taller building: a busier day (storeys ∝ contributions)</li>
+      <li><span class="sw sw-spire"></span>Spire with red aviation lights: one of your biggest days</li>
+      <li><span class="sw sw-lantern"></span>Street lamps: current streak</li>
+      <li><span class="sw sw-aurora"></span>Elevated light rail: longest streak</li>
     </ul>
-    <p class="note">Each island is one week: Sunday sits in the centre, and Monday to Saturday run clockwise from the back. Follow the islands row by row: the oldest week is at the back left, and the newest is in the front row.</p>
+    <p class="note">Each city block is one week: the back row of lots is Sunday to Wednesday, the front row is Thursday to Saturday, and the corner is a plaza. Weeks run row by row in a zig-zag from the back left (oldest) to the newest. Switch to night to see the lit windows.</p>
   </aside>
 </main>
 
@@ -71,7 +71,7 @@
     <button id="zoom-out" type="button" aria-label="Zoom out">－</button>
     <button id="reset" type="button">Reset view</button>
   </div>
-  <p id="world-help" class="help">Drag to orbit, scroll or pinch to zoom, hover a hex for its date. Keyboard: focus the world, then use the arrow keys to move by day (left and right) or by week (up and down), Q and E to rotate, and + and − to zoom.</p>
+  <p id="world-help" class="help">Drag to orbit, scroll or pinch to zoom, hover a building or park for its date. Keyboard: focus the world, then use the arrow keys to move by day (left and right) or by week (up and down), Q and E to rotate, and + and − to zoom.</p>
 </section>
 
 <p id="live" class="sr-only" aria-live="polite"></p>

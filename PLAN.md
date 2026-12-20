@@ -1,5 +1,9 @@
 # Isleforge — Plan
 
+> **Update 2026-12-20:** at Prem's request the world was redesigned from floating hex islands into a
+> ground-level **island city** with detailed, realistic buildings (see README "How the city is mapped").
+> The island-specific mapping below is kept for history.
+
 > Your last year of GitHub activity, turned into a floating archipelago.
 > Author: Prem Patel (GitHub: PatelPrem21) · MIT · Status: **approved 2026-12-20, v1 built**
 

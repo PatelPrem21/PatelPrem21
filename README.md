@@ -1,16 +1,16 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Isleforge: your GitHub year, forged into a floating archipelago" width="100%">
+<img src="assets/banner.svg" alt="Isleforge: your GitHub year, built into a 3D island city" width="100%">
 
-### Your last 52 weeks on GitHub, forged into a floating archipelago you can fly around.
+### Your last 52 weeks on GitHub, built into a living 3D island city you can fly around.
 
 [![Tests](https://github.com/PatelPrem21/PatelPrem21/actions/workflows/test.yml/badge.svg)](https://github.com/PatelPrem21/PatelPrem21/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f7a52.svg)](LICENSE)
 [![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-3383c4.svg)](package.json)
 [![npm dependencies: 0](https://img.shields.io/badge/npm%20dependencies-0-d08a16.svg)](package.json)
-[![Animation: CSS only](https://img.shields.io/badge/README%20SVG-CSS%20only-9a7fe0.svg)](#-the-readme-svg)
+[![README SVG: CSS only](https://img.shields.io/badge/README%20SVG-CSS%20only-9a7fe0.svg)](#-what-it-is)
 
-[**Live 3D world**](https://patelprem21.github.io/PatelPrem21/) · [How it's mapped](#-how-the-world-is-mapped) · [Quick start](#-quick-start) · [Add it to your profile](#-embed-it-in-your-profile-readme) · [Honest limits](#-honest-limits)
+[**Live 3D city**](https://patelprem21.github.io/PatelPrem21/) · [How it's mapped](#-how-the-city-is-mapped) · [Quick start](#-quick-start) · [Add it to your profile](#-embed-it-in-your-profile-readme) · [Honest limits](#-honest-limits)
 
 </div>
 
@@ -20,59 +20,58 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/isleforge-nightfall.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/isleforge-dawn.svg">
-    <img src="assets/isleforge.svg" alt="Isleforge archipelago generated from SAMPLE data: 52 floating islands, one per week, with hex tiles that rise on busy days" width="100%">
+    <img src="assets/isleforge.svg" alt="Isleforge city generated from my last 52 weeks on GitHub: one city block per week, taller buildings on busier days, parks on quiet days" width="100%">
   </picture>
   <br>
-  <sub><b>The preview above uses SAMPLE data</b> (a made-up year, not a real person) until the daily rebuild runs on this repository.</sub>
+  <sub>My real public activity, rebuilt every day by a GitHub Action. Hover a building in the <a href="https://patelprem21.github.io/PatelPrem21/">3D version</a> to see its day.</sub>
 </p>
 
 ## ✨ What it is
 
-Isleforge turns a GitHub contribution year into a world, in two forms:
+Isleforge turns a GitHub contribution year into a city on an island, in two forms:
 
-| | Interactive 3D page | README SVG |
+| | Interactive 3D city | README SVG |
 |---|---|---|
 | Where | GitHub Pages (`web/`) | Your profile README (`assets/*.svg`) |
-| Tech | Three.js 0.187.0, **vendored and pinned** in `web/vendor/` | Plain SVG + CSS animation, **no JavaScript** |
-| You can | orbit, zoom, hover any day, scrub a time-lapse, switch day/night | look at it and read its `aria-label` |
+| Tech | Three.js 0.187.0, **vendored and pinned** in `web/vendor/`, with procedural facades drawn in a custom shader | Plain SVG + CSS animation, **no JavaScript** |
+| You can | orbit, zoom, hover any building, scrub a time-lapse, switch day/night (lit offices, headlights, street lamps) | look at it and read its `aria-label` |
 | Rebuilt | whenever the data changes | daily, by a GitHub Action |
 
-## 🗺 How the world is mapped
+## 🗺 How the city is mapped
 
-Each **week is an island**. Its seven days are hexagonal tiles in a little flower:
-**Sunday in the centre**, Monday to Saturday clockwise from the back. The 52 islands
-wind across the sky in four rows. Follow the dotted path from the oldest week (back left) to this
-week (front row).
+Each **week is a city block** with seven lots: the back row is Sunday to Wednesday, the front row is
+Thursday to Saturday, and the corner lot is a public plaza. Blocks run row by row in a zig-zag, so
+consecutive weeks are always neighbours: the oldest week is at the back left.
 
-| Your activity | In the world | Rule |
+| Your activity | In the city | Rule |
 |---|---|---|
-| Contributions on a day | **Height** of the hex tile, and its **shade** from pale to deep green | Log scale, measured against *your own* 95th-percentile day, so one huge day can't flatten the rest. Five levels: water + 4. |
-| A quiet day (0) | **Still water** in a calm blue tile | Rest is part of the landscape, not a hole or a ruin. |
-| Busy days (top two levels) | A small glowing **crystal** on the tile | Crystals are unlit in 3D, so they glow at night. |
-| Your biggest days | A tall **crystal spire with a beacon** | Top 3 days, plus any day ≥ 2.5× your 95th-percentile day (max 7). |
-| Current streak | **Lanterns** hanging over each day of the streak | An empty *today* doesn't break it: the day isn't over yet. |
-| Longest streak | An **aurora** ribbon drifting over those islands | Ties go to the most recent run. |
-| Activity mix | **Crystal colours** | Each crystal's colour is drawn in proportion to your year's commits / PRs / issues / reviews (see [Honest limits](#-honest-limits)). |
+| Contributions on a day | **Storeys** of that day's building | Log scale against *your own* 95th-percentile day: about 40 storeys for your p95 day, at most 60, so one huge day can't flatten the rest. |
+| Building type | **Low-rise → mid-rise → office with setback → tower with crown** | Up to 4, 12, 28 and 60 storeys. Mid-rises get water tanks and lift cores; towers get aviation lights. |
+| A quiet day (0) | **A park with trees** | Rest is part of the city, not a hole or a ruin. |
+| Your biggest days | **Skyscraper spire** with blinking red aviation lights | Top 3 days, plus any day ≥ 2.5× your 95th-percentile day (max 7). |
+| Current streak | **Street lamps** in front of each day of the streak | An empty *today* doesn't break it: the day isn't over yet. |
+| Longest streak | An **elevated light-rail line** running past those days | Ties go to the most recent run. |
+| Activity mix | **Building material** | Commits → glass, pull requests → brick, issues → terracotta, reviews → stone, in proportion to your year (see [Honest limits](#-honest-limits)). |
 
-**Colour legend** (the `dawn` theme, light):
+**Material legend** (the `dawn` theme):
 
-| Swatch | Meaning |
-|---|---|
-| ![](https://img.shields.io/badge/-%20%20%20-9cc7d6?style=flat-square) | Quiet day (still water) |
-| ![](https://img.shields.io/badge/-%20%20%20-a7cf8a?style=flat-square) ![](https://img.shields.io/badge/-%20%20%20-77b46a?style=flat-square) ![](https://img.shields.io/badge/-%20%20%20-4f9a5c?style=flat-square) ![](https://img.shields.io/badge/-%20%20%20-2f7a52?style=flat-square) | Activity levels 1 → 4 |
-| ![](https://img.shields.io/badge/-%20%20%20-3f8f4f?style=flat-square) | Commits crystal |
-| ![](https://img.shields.io/badge/-%20%20%20-c98416?style=flat-square) | Pull request crystal |
-| ![](https://img.shields.io/badge/-%20%20%20-cf5a48?style=flat-square) | Issue crystal |
-| ![](https://img.shields.io/badge/-%20%20%20-2f7fb8?style=flat-square) | Review crystal |
-| ![](https://img.shields.io/badge/-%20%20%20-e8a317?style=flat-square) | Lanterns (current streak) |
+| Swatch | Material | Activity |
+|---|---|---|
+| ![](https://img.shields.io/badge/-%20%20%20-5f8fa8?style=flat-square) | Glass curtain wall | Commits |
+| ![](https://img.shields.io/badge/-%20%20%20-a35d44?style=flat-square) | Brick | Pull requests |
+| ![](https://img.shields.io/badge/-%20%20%20-cf9466?style=flat-square) | Terracotta | Issues |
+| ![](https://img.shields.io/badge/-%20%20%20-dcd4c4?style=flat-square) | Stone | Reviews |
+| ![](https://img.shields.io/badge/-%20%20%20-8dbf6a?style=flat-square) | Park | Quiet day |
+| ![](https://img.shields.io/badge/-%20%20%20-f2b33d?style=flat-square) | Street lamp | Current streak |
+| ![](https://img.shields.io/badge/-%20%20%20-2fa39a?style=flat-square) | Light rail | Longest streak |
 
 ### Themes
 
 | Theme | Use it for |
 |---|---|
 | `tidewater` (default) | READMEs. Transparent background, outlined shapes, and text on solid chips, so it reads on **both GitHub light and dark**. |
-| `dawn` | Light pages. Warm sky. |
-| `nightfall` | Dark pages. The crystals and lanterns glow. |
+| `dawn` | Light pages. Daytime city, reflective glass. |
+| `nightfall` | Dark pages. Lit office windows, headlights and street lamps. |
 
 All text in every theme is on a chip with **≥ 4.5:1 contrast** (checked in the tests).
 
@@ -106,7 +105,7 @@ Look at it locally (a tiny dependency-free static server on <http://localhost:41
 npm run serve
 ```
 
-Then open `/web/` for the 3D world, `/web/?sample` to force sample data, or
+Then open `/web/` for the 3D city, `/web/?sample` to force sample data, or
 `/web/svg-preview.html` to see every theme on light and dark backgrounds.
 
 Run the tests:
@@ -118,9 +117,10 @@ npm test
 ### CLI
 
 ```text
-isleforge (--user <login> | --sample) [options]
+isleforge (--user <login> | --sample | --data <file>) [options]
   --user <login>     GitHub username (needs GITHUB_TOKEN in the environment)
   --sample           Use deterministic SAMPLE data, no network
+  --data <file>      Re-render from a saved data JSON, no network
   --seed <text>      Seed for --sample (default "isleforge")
   --today <date>     Treat YYYY-MM-DD as today
   --theme <name>     dawn | nightfall | tidewater | all  (default tidewater)
@@ -130,20 +130,20 @@ isleforge (--user <login> | --sample) [options]
 
 ## 🪪 Embed it in your profile README
 
-This repository **is** my profile README (`PatelPrem21/PatelPrem21`), so the world above is what
+This repository **is** my profile README (`PatelPrem21/PatelPrem21`), so the city above is what
 shows on my GitHub profile. To get your own:
 
 1. Fork or copy this repository and rename it to **your exact username** (`<you>/<you>`), which
    makes GitHub show its README on your profile.
 2. Follow the daily rebuild steps below. The workflow draws the repository owner by default.
 
-To show the world from a different repository instead, embed the raw SVG:
+To show the city from a different repository instead, embed the raw SVG:
 
 ```html
 <p align="center">
   <a href="https://patelprem21.github.io/PatelPrem21/">
     <img src="https://raw.githubusercontent.com/PatelPrem21/PatelPrem21/main/assets/isleforge.svg"
-         alt="My GitHub year as an Isleforge world" width="100%">
+         alt="My GitHub year as an Isleforge city" width="100%">
   </a>
 </p>
 ```
@@ -181,16 +181,18 @@ What the data **can** show:
 What it **cannot** show, and how Isleforge handles that:
 
 - **No per-day type breakdown.** GitHub's calendar gives one number per day. The activity mix comes
-  from year totals only, so a crystal's colour is a proportional sample of your year, **not** a
+  from year totals only, so a building's material is a proportional sample of your year, **not** a
   claim that that particular day was a PR. A real per-day mix is on the roadmap and unverified.
+- **Storeys are relative.** Heights are scaled to *your own* busiest days, so two people's skylines
+  can't be compared building for building.
 - **Not effort, quality or impact.** A typo fix and a week-long refactor can both count as 1.
   Contributions that GitHub doesn't count (for example commits outside a default branch, or to forks)
   don't appear.
 - **Day boundaries.** Isleforge uses the `date` strings GitHub returns and treats "today" as
   the current UTC date. **I haven't verified** which timezone GitHub uses to bucket days in this API, so a
   late-night commit may land on a neighbouring day.
-- **Built-in Actions token: unverified.** I couldn't test whether the repository's
-  `GITHUB_TOKEN` can read `contributionsCollection` for a user. If the rebuild fails with an API
+- **Built-in Actions token: works for public data.** Verified on 2026-12-20: the repository's
+  built-in `GITHUB_TOKEN` read my contribution calendar and totals. If yours fails with an API
   error, use the `ISLEFORGE_TOKEN` fallback above.
 - **Private contributions.** See the warning above. I haven't tested exactly when GitHub folds
   private counts into the calendar for different token types.
@@ -201,17 +203,21 @@ What it **cannot** show, and how Isleforge handles that:
 
 ## ♿ Accessibility & performance
 
-- Every control is a real button, slider or link, with a visible focus ring. The 3D world is keyboard-operable:
-  arrow keys move between days (and announce them in a live region), <kbd>Q</kbd>/<kbd>E</kbd> rotate,
-  <kbd>+</kbd>/<kbd>−</kbd> zoom.
-- `prefers-reduced-motion` turns off the SVG animation, the 3D camera intro, island bobbing
-  and grow-in, and the page then renders only when something changes.
-- The SVG has `role="img"`, a `<title>` and an `aria-label` with the stats. Every day tile has
-  its own `<title>` (date + count).
-- The 3D scene uses **instanced meshes** (about 13 draw calls and 22k triangles for a full year). The frame loop writes
-  straight into preallocated matrix buffers (no allocation per frame), pixel ratio is capped at 2, and the loop
-  **stops when the tab is hidden**. Measured locally: about 0.2 ms CPU per frame on a laptop. I haven't
-  measured it on a phone.
+- Every control is a real button, slider or link, with a visible focus ring. The 3D city is keyboard-operable:
+  arrow keys move between days (and announce them in a live region, for example "Dec 14, 2026 · 24 contributions ·
+  glass tower, 41 storeys"), <kbd>Q</kbd>/<kbd>E</kbd> rotate, <kbd>+</kbd>/<kbd>−</kbd> zoom.
+- `prefers-reduced-motion` turns off the SVG animation (traffic, blinking lights, waves), the 3D camera
+  intro, the grow-in, the traffic and the tree sway, and the page then renders only when something changes.
+- The SVG has `role="img"`, a `<title>` and an `aria-label` with the stats. Every lot has its own
+  `<title>` (date, count, storeys, material).
+- **One draw call for every building in the city.** Windows, storefronts and lit offices are drawn
+  procedurally in a shader on a single instanced mesh, so there are no textures. Trees, cars, lamps and
+  lane markings are instanced too, for about 30 draw calls in total including shadows.
+- The frame loop writes straight into preallocated matrix buffers (no allocation per frame) and **stops
+  when the tab is hidden**. On touch devices and low-core machines, pixel ratio is capped at 1.5 and the
+  shadow map at 1024.
+- Measured locally on a laptop: about 0.1–0.25 ms of CPU per frame (submitting draw calls, not GPU time).
+  I haven't measured it on a phone.
 - If WebGL is missing, the page shows the SVG instead.
 
 ## 🧱 Project layout
@@ -222,23 +228,25 @@ bin/serve.js           local static preview server
 src/data/github.js     GraphQL fetch (token from env only, redacted errors)
 src/data/sample.js     deterministic SAMPLE data
 src/stats.js           totals, streaks, best day
-src/mapping.js         activity → world (shared by the SVG and the 3D page)
+src/mapping.js         activity → city layout and storeys (shared by the SVG and 3D page)
+src/city.js            procedural architecture: typologies, setbacks, roofs, spires
 src/themes.js          dawn · nightfall · tidewater
 src/svg/render.js      the README SVG
-web/                   the interactive page (+ vendored three.js 0.187.0, MIT)
+web/                   the interactive 3D city (+ vendored three.js 0.187.0, MIT)
 test/                  node --test suites
 ```
 
 ## 🛣 Roadmap
 
 - [x] GraphQL data layer + deterministic sample mode
-- [x] Original mapping: hex-flower islands, water, crystals, spires, lanterns, aurora
+- [x] Original mapping: week blocks, storeys, parks, spires, street lamps, light rail, materials
 - [x] Animated, README-safe SVG with three themes (one safe for light *and* dark)
-- [x] Interactive 3D page: orbit, hover, keyboard cursor, day/night, time-lapse, stats
+- [x] Interactive 3D city: procedural facades, shadows, traffic, day/night, time-lapse, keyboard cursor
 - [x] Daily rebuild + Pages deploy workflows
-- [ ] Verify built-in `GITHUB_TOKEN` access and document the result
+- [x] Verify built-in `GITHUB_TOKEN` access (works for public data)
+- [ ] Street names and a minimap
 - [ ] Per-day activity mix (if the paged contributions API proves reliable)
-- [ ] Multi-year mode: one archipelago per year
+- [ ] Multi-year mode: one island city per year
 - [ ] PNG export for social cards
 - [ ] A table view of the data in the 3D page, for screen-reader users
 
