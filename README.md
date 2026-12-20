@@ -4,13 +4,13 @@
 
 ### Your last 52 weeks on GitHub, forged into a floating archipelago you can fly around.
 
-[![Tests](https://github.com/PatelPrem21/isleforge/actions/workflows/test.yml/badge.svg)](https://github.com/PatelPrem21/isleforge/actions/workflows/test.yml)
+[![Tests](https://github.com/PatelPrem21/PatelPrem21/actions/workflows/test.yml/badge.svg)](https://github.com/PatelPrem21/PatelPrem21/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f7a52.svg)](LICENSE)
 [![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-3383c4.svg)](package.json)
 [![npm dependencies: 0](https://img.shields.io/badge/npm%20dependencies-0-d08a16.svg)](package.json)
 [![Animation: CSS only](https://img.shields.io/badge/README%20SVG-CSS%20only-9a7fe0.svg)](#-the-readme-svg)
 
-[**Live 3D world**](https://patelprem21.github.io/isleforge/) · [How it's mapped](#-how-the-world-is-mapped) · [Quick start](#-quick-start) · [Add it to your profile](#-embed-it-in-your-profile-readme) · [Honest limits](#-honest-limits)
+[**Live 3D world**](https://patelprem21.github.io/PatelPrem21/) · [How it's mapped](#-how-the-world-is-mapped) · [Quick start](#-quick-start) · [Add it to your profile](#-embed-it-in-your-profile-readme) · [Honest limits](#-honest-limits)
 
 </div>
 
@@ -81,11 +81,11 @@ All text in every theme is on a chip with **≥ 4.5:1 contrast** (checked in the
 Requires **Node 18+**. There's nothing to install.
 
 ```bash
-git clone https://github.com/PatelPrem21/isleforge.git
+git clone https://github.com/PatelPrem21/PatelPrem21.git
 ```
 
 ```bash
-cd isleforge
+cd PatelPrem21
 ```
 
 Make a world from **sample data** (no network, no token, the same result every run):
@@ -130,24 +130,27 @@ isleforge (--user <login> | --sample) [options]
 
 ## 🪪 Embed it in your profile README
 
-In your profile repository (`<you>/<you>`), add:
+This repository **is** my profile README (`PatelPrem21/PatelPrem21`), so the world above is what
+shows on my GitHub profile. To get your own:
+
+1. Fork or copy this repository and rename it to **your exact username** (`<you>/<you>`), which
+   makes GitHub show its README on your profile.
+2. Follow the daily rebuild steps below. The workflow draws the repository owner by default.
+
+To show the world from a different repository instead, embed the raw SVG:
 
 ```html
 <p align="center">
-  <a href="https://patelprem21.github.io/isleforge/">
-    <img src="https://raw.githubusercontent.com/PatelPrem21/isleforge/main/assets/isleforge.svg"
-         alt="My GitHub year as an Isleforge archipelago" width="100%">
+  <a href="https://patelprem21.github.io/PatelPrem21/">
+    <img src="https://raw.githubusercontent.com/PatelPrem21/PatelPrem21/main/assets/isleforge.svg"
+         alt="My GitHub year as an Isleforge world" width="100%">
   </a>
 </p>
 ```
 
-Want the light/dark pair instead of the dual-mode theme? Use a `<picture>` with
-`assets/isleforge-dawn.svg` and `assets/isleforge-nightfall.svg`, as in the preview
-at the top of this README.
-
 ## 🔁 Daily rebuild setup
 
-1. **Use this repo**: fork it, or copy it into a repository of your own.
+1. **Use this repo**: fork it, or copy it into a repository named after your username.
 2. **Who to draw**: by default the repository owner. To draw someone else, add a repository
    *variable* `ISLEFORGE_USER` (Settings → Secrets and variables → Actions → Variables).
 3. **Enable Actions** and run **Rebuild Isleforge** once from the Actions tab (`workflow_dispatch`).

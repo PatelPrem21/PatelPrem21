@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "author": "Prem Patel (https://github.com/PatelPrem21)",
-  "repository": { "type": "git", "url": "https://github.com/PatelPrem21/isleforge.git" },
+  "repository": { "type": "git", "url": "https://github.com/PatelPrem21/PatelPrem21.git" },
   "bin": { "isleforge": "bin/isleforge.js" },
   "engines": { "node": ">=18" },
   "scripts": {
