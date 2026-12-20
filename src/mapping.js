@@ -30,8 +30,8 @@ export function levelFor(count, scale) {
 
 /** World-unit height of a tile. Quiet days sit slightly lower as calm water. */
 export function heightFor(count, scale) {
-  if (!(count > 0)) return 0.18;
-  return 0.45 + 2.2 * normalisedHeight(count, scale);
+  if (!(count > 0)) return 0.12;
+  return 0.32 + 1.3 * normalisedHeight(count, scale);
 }
 
 export function glowFor(count, scale) {
@@ -55,17 +55,40 @@ export function activityMix(totals) {
   return { sum, shares, dominant };
 }
 
-/** Island layout: one island per week along a gentle S-curve. */
+/** Islands per row of the serpentine layout. */
+export const ROW_LENGTH = 13;
+export const HEX_R = 0.5; // circumradius of one day-hex
+const HEX_STEP = Math.sqrt(3) * HEX_R;
+
+/**
+ * Island layout: one island per week, laid out as a winding path of rows
+ * (boustrophedon), oldest week at the back-left, the current week at the front.
+ * A small deterministic jitter keeps it organic.
+ */
 export function islandPosition(week, weeks) {
-  const t = weeks > 1 ? week / (weeks - 1) : 0.5;
+  const rows = Math.max(1, Math.ceil(weeks / ROW_LENGTH));
+  const row = Math.floor(week / ROW_LENGTH);
+  const col = week % ROW_LENGTH;
+  const dirCol = row % 2 === 0 ? col : ROW_LENGTH - 1 - col;
+  const jx = Math.sin(week * 12.9898) * 0.35;
+  const jz = Math.sin(week * 78.233) * 0.45;
   return {
-    x: (week - (weeks - 1) / 2) * 1.45,
-    z: Math.sin(t * Math.PI * 2) * 2.6,
+    x: (dirCol - (ROW_LENGTH - 1) / 2) * 3.25 + jx,
+    z: (row - (rows - 1) / 2) * 4.4 + jz + Math.sin((dirCol / (ROW_LENGTH - 1)) * Math.PI) * 0.6,
+    y: Math.sin(week * 3.17) * 0.25, // islands float at slightly different levels
     bob: (week * 0.37) % 1, // phase for floating animation
   };
 }
 
-export const TILE_PITCH = 0.62;
+/**
+ * Days on an island form a hex "flower": Sunday in the centre,
+ * Monday..Saturday clockwise around it starting at the back.
+ */
+export function hexOffset(dow) {
+  if (dow === 0) return { dx: 0, dz: 0 };
+  const a = (-90 + (dow - 1) * 60) * (Math.PI / 180);
+  return { dx: Math.cos(a) * HEX_STEP, dz: Math.sin(a) * HEX_STEP };
+}
 
 /**
  * Build the full world model from normalised data.
@@ -98,8 +121,9 @@ export function buildWorld(data) {
       level: levelFor(d.count, scale),
       height: heightFor(d.count, scale),
       glow: glowFor(d.count, scale),
-      x: isl.x,
-      z: isl.z + (dow - 3) * TILE_PITCH,
+      x: isl.x + hexOffset(dow).dx,
+      y: isl.y,
+      z: isl.z + hexOffset(dow).dz,
       landmark: landmarkSet.has(d.date),
       currentStreak: inRange(d.date, stats.currentStreak),
       longestStreak: inRange(d.date, stats.longestStreak),
