@@ -41,6 +41,8 @@ export function sampleWorld({ seed = 'isleforge', today = SAMPLE_TODAY } = {}) {
   const restB = 200 + Math.floor(rand() * 40);
   const total = Math.round((parseISODate(to) - parseISODate(from)) / 86400000) + 1;
   const streakTail = 9 + Math.floor(rand() * 6);
+  const sprintStart = 130 + Math.floor(rand() * 30); // a long mid-year streak
+  const sprintLen = 19 + Math.floor(rand() * 6);
 
   for (let i = 0; i < total; i++) {
     const date = addDays(from, i);
@@ -51,7 +53,8 @@ export function sampleWorld({ seed = 'isleforge', today = SAMPLE_TODAY } = {}) {
     const inRest = (i >= restA && i < restA + 9) || (i >= restB && i < restB + 12);
     if (!inRest) {
       const pActive = (weekend ? 0.3 : 0.82) * Math.min(1, season);
-      if (rand() < pActive || i >= total - streakTail) {
+      const forced = i >= total - streakTail || (i >= sprintStart && i < sprintStart + sprintLen);
+      if (rand() < pActive || forced) {
         count = 1 + Math.floor(rand() * rand() * 11 * season);
       }
       if (rand() < 0.012) count += 18 + Math.floor(rand() * 22); // occasional big day
