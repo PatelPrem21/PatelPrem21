@@ -10,8 +10,8 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "test": "node --test",
-    "sample": "node bin/isleforge.js --sample --out assets/isleforge.svg --json data/world.json",
-    "build": "node bin/isleforge.js --out assets/isleforge.svg --json data/world.json",
+    "sample": "node bin/isleforge.js --sample --theme all --out assets/isleforge.svg --json data/world.json",
+    "build": "node bin/isleforge.js --theme all --out assets/isleforge.svg --json data/world.json --user",
     "serve": "node bin/serve.js"
   },
   "keywords": ["github", "contributions", "svg", "threejs", "profile-readme", "visualization"]

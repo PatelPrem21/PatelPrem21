@@ -18,7 +18,8 @@ const HELP = `Usage: isleforge (--user <login> | --sample) [options]
   --seed <text>      Seed for --sample (default "isleforge")
   --today <date>     Treat YYYY-MM-DD as today (default: today in UTC; sample default 2026-12-19)
   --theme <name>     ${Object.keys(THEMES).join(' | ')} | all  (default ${DEFAULT_THEME})
-  --out <file.svg>   SVG output path. With --theme all, "-<theme>" is added before .svg
+  --out <file.svg>   SVG output path. With --theme all, one file per theme ("-<theme>.svg")
+                     plus the default theme at the bare path
   --json <file>      Also write the normalised data used by the web page
   -h, --help         Show this help`;
 
@@ -54,6 +55,8 @@ async function main() {
     const path = values.theme === 'all' ? out.replace(/\.svg$/i, '') + `-${t}.svg` : out;
     await write(path, `${renderSvg(world, { theme: t })}\n`);
   }
+  // With --theme all, the bare --out path gets the default (light + dark safe) theme.
+  if (values.theme === 'all') await write(out, `${renderSvg(world, { theme: DEFAULT_THEME })}\n`);
 }
 
 main().catch((err) => {

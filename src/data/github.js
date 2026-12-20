@@ -83,7 +83,8 @@ export async function fetchWorld(login, { today = new Date().toISOString().slice
   if (!res.ok) throw new Error(`GitHub API responded ${res.status}.`);
   const body = await res.json();
   try {
-    return fromGraphQL(body, { login, from, to });
+    // Day-granular timestamp so re-running on the same day changes nothing.
+    return fromGraphQL(body, { login, from, to, generatedAt: `${today}T00:00:00.000Z` });
   } catch (err) {
     throw new Error(redact(err.message, token));
   }
