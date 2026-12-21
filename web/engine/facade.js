@@ -71,10 +71,10 @@ export function createFacadeMaterial(uniforms) {
         float kind = vParams.y; float seed = vParams.z;
         vec3 V = normalize(vWP - cameraPosition);
         diffuseColor.rgb *= 0.9 + 0.2 * h12(vec2(seed, 3.1)); // per-building tint
-        if (vObjN.y > 0.5) {
+        if (vObjN.y > 0.5 && kind < 2.5) {
           float g = h12(floor(vLocal.xz * 70.0) + seed);
           diffuseColor.rgb = uRoof * (0.8 + 0.32 * g);
-        } else if (abs(vObjN.y) < 0.5 && kind != 1.0) {
+        } else if (abs(vObjN.y) < 0.5 && (kind == 0.0 || kind == 2.0)) {
           bool alongZ = abs(vObjN.x) > 0.5;
           float u = alongZ ? vLocal.z : vLocal.x;
           float halfW = (alongZ ? vSize.z : vSize.x) * 0.5;

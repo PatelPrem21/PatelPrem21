@@ -12,6 +12,7 @@ import { BLOCK_W, BLOCK_D, CITY_COLS, LOT, STREET, FLOOR_H, GROUND_EXTRA, lotOff
 import { buildCity, MATERIALS, rand01 } from '../src/city.js';
 
 const GROW_MS = 600;
+const AWNINGS = ['#2f6f5e', '#9c2f2f', '#2c4a7a', '#c98a2b', '#3b3b3b', '#6b2f5e'];
 const SEA_Y = -0.32;
 const ISLAND_MARGIN = 1.7;
 
@@ -32,6 +33,22 @@ function roundedRectShape(hx, hz, r) {
   s.lineTo(-hx + r, hz); s.quadraticCurveTo(-hx, hz, -hx, hz - r);
   s.lineTo(-hx, -hz + r); s.quadraticCurveTo(-hx, -hz, -hx + r, -hz);
   return s;
+}
+
+/** An irregular, leafy blob: a subdivided sphere with deterministic bumps, smooth-shaded. */
+function canopyGeometry() {
+  const g = new THREE.IcosahedronGeometry(1, 2);
+  const p = g.attributes.position; const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * 5.1 + 1.3) * Math.sin(v.y * 4.3 + 0.7) * Math.sin(v.z * 5.7 + 2.1);
+    const lobes = 0.12 * Math.sin(v.x * 2.1) * Math.cos(v.z * 2.3);
+    v.multiplyScalar(1 + 0.16 * n + lobes);
+    if (v.y < -0.35) v.y = -0.35 + (v.y + 0.35) * 0.4; // flatter underside
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Blend two theme palettes (hex strings, nested objects, arrays) by k ∈ [0,1]. */
@@ -82,12 +99,15 @@ export class CityScene {
     this.#buildBuildings();
     this.#buildTrees();
     this.#buildStreetLife();
+    this.#buildDetails();
     this.#buildStreaks();
     this.#buildCursor();
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.tmpV = new THREE.Vector3();
+    // Instances grow, shrink and move, so cached bounds go stale: never frustum-cull them.
+    this.scene.traverse((o) => { if (o.isInstancedMesh) o.frustumCulled = false; });
     this.pipeline.attach(this.scene, this.camera);
     this.setTimeOfDay(GOLDEN_HOUR);
     this.updateMatrices(0);
@@ -133,11 +153,17 @@ export class CityScene {
     const dashes = [];
     for (let k = 0; k <= this.world.rows; k++) {
       const z = -hz + k * BLOCK_D;
-      for (let x = -ex + 0.3; x < ex - 0.3; x += 0.7) dashes.push([x, z, 0.32, 0.04]);
+      for (let x = -ex + 0.3; x < ex - 0.3; x += 0.7) {
+        const near = Math.abs(((x + hx) % BLOCK_W + BLOCK_W) % BLOCK_W - 0) < STREET * 0.75 || Math.abs(((x + hx) % BLOCK_W) - BLOCK_W) < STREET * 0.75;
+        if (!near) dashes.push([x, z, 0.32, 0.04]);
+      }
     }
     for (let k = 0; k <= CITY_COLS; k++) {
       const x = -hx + k * BLOCK_W;
-      for (let z = -ez + 0.3; z < ez - 0.3; z += 0.7) dashes.push([x, z, 0.04, 0.32]);
+      for (let z = -ez + 0.3; z < ez - 0.3; z += 0.7) {
+        const m = ((z + hz) % BLOCK_D + BLOCK_D) % BLOCK_D;
+        if (m > STREET * 0.75 && m < BLOCK_D - STREET * 0.75) dashes.push([x, z, 0.04, 0.32]);
+      }
     }
     this.laneMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
     const dashMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.laneMat, dashes.length);
@@ -197,7 +223,7 @@ export class CityScene {
     parts.forEach((p, k) => {
       const s = this.specs[owner[k]];
       size.set([p.w, p.h, p.d], k * 3);
-      const kind = p.kind === 'solid' ? 1 : p.kind === 'crown' ? 2 : 0;
+      const kind = { facade: 0, solid: 1, crown: 2, trim: 3, awning: 4 }[p.kind] ?? 1;
       params.set([MATERIALS.indexOf(s.material), kind, rand01(this.world.tiles[owner[k]].date, 'seed') * 97, p.y], k * 4);
     });
     geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(size, 3));
@@ -239,9 +265,9 @@ export class CityScene {
     this.trees = trees;
     const n = Math.max(1, trees.length);
     this.trunkMat = new THREE.MeshStandardMaterial({ roughness: 1 });
-    this.canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
+    this.canopyMat = new THREE.MeshStandardMaterial({ roughness: 0.95 });
     this.trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.16, 1, 6).translate(0, 0.5, 0), this.trunkMat, n);
-    this.canopies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), this.canopyMat, n);
+    this.canopies = new THREE.InstancedMesh(canopyGeometry(), this.canopyMat, n);
     this.trunks.count = this.canopies.count = trees.length;
     this.trunks.castShadow = this.canopies.castShadow = true;
     this.canopies.receiveShadow = true;
@@ -272,9 +298,72 @@ export class CityScene {
     const palette = ['#d9dde2', '#2b2f36', '#b3261e', '#2f5fa8', '#e2b33c', '#8a9096', '#f2f2f0'];
     const c = new THREE.Color();
     cars.forEach((car, i) => this.carMesh.setColorAt(i, c.set(palette[Math.floor(rand01('car', i) * palette.length)])));
+    this.cabinMat = new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.05, metalness: 0.6 });
+    this.cabins = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), this.cabinMat, cars.length);
+    this.cabins.castShadow = true;
     this.headMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4 });
     this.heads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.headMat, cars.length);
-    this.scene.add(this.carMesh, this.heads);
+    this.tailMat = new THREE.MeshBasicMaterial({ color: 0x5a0d0d });
+    this.tails = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.tailMat, cars.length);
+    this.scene.add(this.carMesh, this.cabins, this.heads, this.tails);
+  }
+
+  /** Street furniture and rooftop details (static, built once). */
+  #buildDetails() {
+    const { hx, hz } = this;
+    const ex = hx + STREET / 2; const ez = hz + STREET / 2;
+    const tmp = [];
+
+    // Crosswalks: five stripes on each side of every intersection.
+    for (let i = 0; i <= CITY_COLS; i++) {
+      for (let k = 0; k <= this.world.rows; k++) {
+        const x = -hx + i * BLOCK_W; const z = -hz + k * BLOCK_D;
+        for (const side of [-1, 1]) {
+          for (let s2 = -2; s2 <= 2; s2++) {
+            tmp.push([x + side * (STREET / 2 + 0.12), z + s2 * 0.09, 0.16, 0.05]); // across the x-street
+            tmp.push([x + s2 * 0.09, z + side * (STREET / 2 + 0.12), 0.05, 0.16]); // across the z-street
+          }
+        }
+      }
+    }
+    const zebra = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.laneMat, tmp.length);
+    tmp.forEach(([x, z, w, d], i) => writeTS(zebra.instanceMatrix.array, i * 16, x, 0.007, z, w, 1, d));
+    zebra.receiveShadow = true;
+    this.scene.add(zebra);
+
+    // Street lights along every block edge (cool white at night).
+    const lights = [];
+    for (const b of this.world.blocks) {
+      const w = 2 * LOT + 0.06; const d = LOT + 0.06;
+      for (const fx of [-1, -0.33, 0.33, 1]) { lights.push([b.x + fx * w, b.z - d, 1]); lights.push([b.x + fx * w, b.z + d, -1]); }
+    }
+    this.streetLights = lights;
+    const n = lights.length;
+    this.lightPoleMat = new THREE.MeshStandardMaterial({ color: 0x2f343b, metalness: 0.7, roughness: 0.45 });
+    const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.016, 1, 5).translate(0, 0.5, 0), this.lightPoleMat, n);
+    const arms = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.lightPoleMat, n);
+    this.streetHeadMat = new THREE.MeshBasicMaterial({ color: 0xc9ced4 });
+    const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.streetHeadMat, n);
+    lights.forEach(([x, z, dir], i) => {
+      writeTS(poles.instanceMatrix.array, i * 16, x, 0.04, z, 1, 0.36, 1);
+      writeTS(arms.instanceMatrix.array, i * 16, x, 0.4, z - dir * 0.05, 0.012, 0.012, 0.1);
+      writeTS(heads.instanceMatrix.array, i * 16, x, 0.39, z - dir * 0.1, 0.035, 0.012, 0.05);
+    });
+    poles.castShadow = true;
+    this.scene.add(poles, arms, heads);
+
+    // Water towers and antennas on roofs.
+    const tanks = []; const ants = [];
+    this.specs.forEach((s, i) => { s.tanks.forEach((t) => tanks.push({ ...t, owner: i })); s.antennas.forEach((a) => ants.push({ ...a, owner: i })); });
+    this.tanks = tanks; this.ants = ants;
+    this.tankMat = new THREE.MeshStandardMaterial({ color: 0x6b5443, roughness: 0.9 });
+    this.tankBody = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0), this.tankMat, Math.max(1, tanks.length));
+    this.tankRoof = new THREE.InstancedMesh(new THREE.ConeGeometry(1.08, 1, 12).translate(0, 0.5, 0), this.tankMat, Math.max(1, tanks.length));
+    this.antMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.008, 0.014, 1, 5).translate(0, 0.5, 0), this.lightPoleMat, Math.max(1, ants.length));
+    this.tankBody.count = this.tankRoof.count = tanks.length;
+    this.antMesh.count = ants.length;
+    this.tankBody.castShadow = this.tankRoof.castShadow = this.antMesh.castShadow = true;
+    this.scene.add(this.tankBody, this.tankRoof, this.antMesh);
   }
 
   #buildStreaks() {
@@ -351,11 +440,15 @@ export class CityScene {
     const c = new THREE.Color();
     this.parts.forEach((part, k) => {
       const s = this.specs[this.partOwner[k]];
-      const col = part.kind === 'solid' ? th.plant : th.materials[part.kind === 'crown' ? 'glass' : s.material].wall;
+      let col;
+      if (part.kind === 'solid') col = th.plant;
+      else if (part.kind === 'trim') col = th.materials[s.material].frame;
+      else if (part.kind === 'awning') col = AWNINGS[Math.floor(rand01(`aw${this.partOwner[k]}`, 1) * AWNINGS.length)];
+      else col = th.materials[part.kind === 'crown' ? 'glass' : s.material].wall;
       this.buildings.setColorAt(k, c.set(col));
     });
     if (this.buildings.instanceColor) this.buildings.instanceColor.needsUpdate = true;
-    this.trees.forEach((t, i) => this.canopies.setColorAt(i, c.set(th.trees[Math.floor(rand01('tree', i) * th.trees.length)])));
+    this.trees.forEach((t, i) => this.canopies.setColorAt(i, c.set(t.kind === 'conifer' ? th.trees[2] : th.trees[Math.floor(rand01('tree', i) * th.trees.length)]).multiplyScalar(t.kind === 'conifer' ? 0.8 : 1)));
     if (this.canopies.instanceColor) this.canopies.instanceColor.needsUpdate = true;
 
     const night = st.night > 0.5;
@@ -363,6 +456,8 @@ export class CityScene {
     this.poolMat.color.set(th.lamp);
     this.poolMat.opacity = night ? 0.45 : 0;
     this.headMat.color.set(night ? '#fff2c4' : '#c9ced4');
+    this.tailMat.color.set(night ? '#ff2a1a' : '#5a0d0d');
+    this.streetHeadMat.color.set(night ? '#fff6e0' : '#c9ced4');
     if (this.rail) {
       this.railMat.color.set(th.rail);
       this.railMat.emissive.set(th.rail);
@@ -390,6 +485,8 @@ export class CityScene {
     while (tc < this.trees.length && (this.trees[tc].owner < 0 ? n >= this.world.weeks : tiles[this.trees[tc].owner].week < n)) tc++;
     this.trunks.count = this.canopies.count = tc;
     this.lotPick.count = firstHidden(tiles, (t) => t.week);
+    this.tankBody.count = this.tankRoof.count = firstHidden(this.tanks, (q) => tiles[q.owner].week);
+    this.antMesh.count = firstHidden(this.ants, (q) => tiles[q.owner].week);
     const lc = firstHidden(this.lampTiles, (t) => t.week);
     this.poles.count = this.lampHeads.count = this.pools.count = lc;
     if (this.rail) { this.rail.visible = this.rail.userData.lastWeek < n; this.pylons.visible = this.rail.visible; }
@@ -440,7 +537,8 @@ export class CityScene {
       const e = tr.owner < 0 ? 1 : ease(g[tiles[tr.owner].week]);
       const sway = animate ? Math.sin(t * 0.0012 + k) * 0.01 : 0;
       writeTS(ta, k * 16, tr.x, 0.05, tr.z, tr.s * 0.35, tr.s * 1.3 * e, tr.s * 0.35);
-      writeTS(ca, k * 16, tr.x + sway, 0.05 + tr.s * 1.6 * e, tr.z, tr.s * e, tr.s * 1.15 * e, tr.s * e);
+      if (tr.kind === 'conifer') writeTS(ca, k * 16, tr.x + sway, 0.05 + tr.s * 1.9 * e, tr.z, tr.s * 0.62 * e, tr.s * 1.9 * e, tr.s * 0.62 * e);
+      else writeTS(ca, k * 16, tr.x + sway, 0.05 + tr.s * 1.6 * e, tr.z, tr.s * e, tr.s * 1.15 * e, tr.s * e);
     }
     this.trunks.instanceMatrix.needsUpdate = true;
     this.canopies.instanceMatrix.needsUpdate = true;
@@ -463,10 +561,16 @@ export class CityScene {
       const d = ((c.phase + (animate ? t * c.speed : 0)) % c.len) - c.len / 2;
       const along = d * c.dir;
       const x = c.axis === 0 ? along : c.line; const z = c.axis === 0 ? c.line : along;
-      writeTS(cm, k * 16, x, 0.01, z, c.axis === 0 ? 0.3 : 0.15, 0.1, c.axis === 0 ? 0.15 : 0.3);
+      writeTS(cm, k * 16, x, 0.012, z, c.axis === 0 ? 0.3 : 0.15, 0.075, c.axis === 0 ? 0.15 : 0.3);
       const fx = c.axis === 0 ? x + c.dir * 0.152 : x; const fz = c.axis === 0 ? z : z + c.dir * 0.152;
       writeTS(hm, k * 16, fx, 0.06, fz, c.axis === 0 ? 0.01 : 0.11, 0.025, c.axis === 0 ? 0.11 : 0.01);
+      const bx = c.axis === 0 ? x - c.dir * 0.152 : x; const bz = c.axis === 0 ? z : z - c.dir * 0.152;
+      writeTS(this.tails.instanceMatrix.array, k * 16, bx, 0.065, bz, c.axis === 0 ? 0.01 : 0.11, 0.02, c.axis === 0 ? 0.11 : 0.01);
+      const cx = c.axis === 0 ? x - c.dir * 0.02 : x; const cz = c.axis === 0 ? z : z - c.dir * 0.02;
+      writeTS(this.cabins.instanceMatrix.array, k * 16, cx, 0.085, cz, c.axis === 0 ? 0.17 : 0.13, 0.055, c.axis === 0 ? 0.13 : 0.17);
     }
+    this.tails.instanceMatrix.needsUpdate = true;
+    this.cabins.instanceMatrix.needsUpdate = true;
     this.carMesh.instanceMatrix.needsUpdate = true;
     this.heads.instanceMatrix.needsUpdate = true;
 

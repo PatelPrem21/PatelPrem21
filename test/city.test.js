@@ -53,3 +53,20 @@ test('materials follow the activity mix in proportion across a city', () => {
   assert.equal(MATERIAL_FOR.commits, 'glass');
   assert.equal(mixKeyFor('2026-01-01', { sum: 0 }), 'commits');
 });
+
+test('details: masonry gets cornices, awnings stay inside the lot, parks mix tree species', () => {
+  const brickMix = { sum: 1, shares: { commits: 0, pullRequests: 1, issues: 0, reviews: 0 }, dominant: 'pullRequests' };
+  const s = buildingFor(tile(9), brickMix);
+  assert.equal(s.material, 'brick');
+  assert.ok(s.parts.some((p) => p.kind === 'trim'), 'cornice');
+  for (const f of [2, 6, 9, 20]) {
+    for (const p of buildingFor(tile(f, { dow: f % 7 }), mix).parts.filter((q) => q.kind === 'awning')) {
+      assert.ok(Math.abs(p.z - 1) + p.d / 2 <= 0.5 + 1e-9, 'awning inside lot');
+    }
+  }
+  assert.ok(buildingFor(tile(9), mix).tanks.length === 1, 'mid-rise water tower');
+  assert.ok(buildingFor(tile(45), mix).antennas.length === 1, 'tower antenna');
+  const w = buildWorld(sampleWorld());
+  const kinds = new Set(buildCity(w).flatMap((sp) => sp.trees.map((t) => t.kind)));
+  assert.deepEqual([...kinds].sort(), ['conifer', 'round']);
+});

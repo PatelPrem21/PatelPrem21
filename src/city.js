@@ -41,7 +41,8 @@ export function typologyFor(floors) {
 /**
  * Building spec for a tile. Parts are axis-aligned boxes:
  *   { x, y, z, w, h, d, kind, floor0 }
- * kind: 'facade' (has windows), 'solid' (roof plant, parapet), 'crown' (glass top)
+ * kind: 'facade' (has windows), 'solid' (roof plant, parapet), 'crown' (glass top),
+ *       'trim' (cornice / belt course), 'awning' (storefront canopy)
  * floor0: the storey number at the part's base, so windows line up across parts.
  */
 export function buildingFor(tile, mix) {
@@ -50,7 +51,7 @@ export function buildingFor(tile, mix) {
   const material = MATERIAL_FOR[key];
   const spec = {
     typology, material, mixKey: key, parts: [], spire: null, aviation: [],
-    trees: [], height: 0, footprint: { w: 0, d: 0 },
+    trees: [], tanks: [], antennas: [], height: 0, footprint: { w: 0, d: 0 },
   };
   const r = (salt) => rand01(tile.date, salt);
 
@@ -61,6 +62,7 @@ export function buildingFor(tile, mix) {
         x: tile.x + (r(`tx${i}`) - 0.5) * 0.7,
         z: tile.z + (r(`tz${i}`) - 0.5) * 0.7,
         s: 0.16 + r(`ts${i}`) * 0.1,
+        kind: r(`tk${i}`) < 0.3 ? 'conifer' : 'round',
       });
     }
     return spec;
@@ -89,7 +91,7 @@ export function buildingFor(tile, mix) {
     top = add(W, D, 0, floors);
     spec.parts.push({ x: ox, y: top, z: oz, w: W * 1.02, d: D * 1.02, h: 0.04, kind: 'solid', floor0: floors });
     spec.parts.push({ x: ox - W * 0.18, y: top, z: oz, w: W * 0.3, d: D * 0.3, h: 0.16, kind: 'solid', floor0: floors }); // stair/lift core
-    spec.parts.push({ x: ox + W * 0.25, y: top, z: oz + D * 0.2, w: W * 0.16, d: W * 0.16, h: 0.12, kind: 'solid', floor0: floors }); // water tank
+    spec.tanks.push({ x: ox + W * 0.25, y: top + 0.04, z: oz + D * 0.2, r: W * 0.09, h: 0.13 }); // timber water tower
     top += 0.04;
   } else if (typology === 'office') {
     const podium = 3;
@@ -110,6 +112,44 @@ export function buildingFor(tile, mix) {
     top += 0.35;
     spec.aviation.push({ x: ox + uw * 0.4, y: top, z: oz + ud * 0.4 }, { x: ox - uw * 0.4, y: top, z: oz - ud * 0.4 });
   }
+
+  // Street-facing side of the lot: back-row lots face the street behind the block.
+  const face = tile.dow < 4 ? -1 : 1;
+  const solidMaterial = material !== 'glass';
+
+  // Cornices on masonry buildings (top of every facade part) and a belt course above the shopfronts.
+  if (solidMaterial) {
+    for (const p of spec.parts.filter((q) => q.kind === 'facade')) {
+      spec.parts.push({ x: p.x, y: p.y + p.h - 0.02, z: p.z, w: p.w + 0.03, d: p.d + 0.03, h: 0.03, kind: 'trim', floor0: p.floor0 });
+    }
+    if (floors > 2) spec.parts.push({ x: ox, y: GROUND_EXTRA + FLOOR_H - 0.012, z: oz, w: W + 0.02, d: D + 0.02, h: 0.018, kind: 'trim', floor0: 1 });
+  }
+
+  // Storefront awning over the sidewalk (kept inside the lot).
+  if (typology !== 'tower' && r('awning') < 0.75) {
+    const edge = oz + face * (D / 2);
+    const room = Math.max(0, tile.z + face * 0.5 - edge) * face;
+    const depth = Math.min(0.07, room - 0.005);
+    if (depth > 0.02) {
+      spec.parts.push({ x: ox, y: GROUND_EXTRA + FLOOR_H * 0.72, z: edge + face * depth / 2, w: W * 0.82, d: depth, h: 0.012, kind: 'awning', floor0: 0 });
+    }
+  }
+
+  // Rooftop plant: AC units on flat roofs below towers.
+  if (typology !== 'tower' && !tile.landmark) {
+    const roof = spec.parts.filter((q) => q.kind === 'facade').at(-1);
+    const n = 1 + Math.floor(r('ac') * 3);
+    for (let i = 0; i < n; i++) {
+      const w = roof.w * 0.14; const d = roof.d * 0.1;
+      spec.parts.push({
+        x: roof.x + (r(`acx${i}`) - 0.5) * (roof.w - w) * 0.8,
+        y: roof.y + roof.h,
+        z: roof.z + (r(`acz${i}`) - 0.5) * (roof.d - d) * 0.8,
+        w, d, h: 0.035, kind: 'solid', floor0: floors,
+      });
+    }
+  }
+  if (typology === 'tower' && !tile.landmark) spec.antennas.push({ x: ox + W * 0.1, y: top, z: oz - D * 0.1, h: 0.45 + r('ant') * 0.35 });
 
   if (tile.landmark) {
     const spireH = Math.max(0.9, top * 0.22);
