@@ -47,7 +47,8 @@ for (const s of shots) {
   try {
     await page.goto(`${base}/web/?capture&quality=high&view=skyline&time=${s.time}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__isleforgeReady === true, null, { timeout: 240000 });
-    await page.locator('#world').screenshot({ path: out, type: 'jpeg', quality: 86 });
+    // The canvas fills the viewport in capture mode and nothing animates any more.
+    await page.screenshot({ path: out, type: 'jpeg', quality: 86, timeout: 180000, animations: 'disabled' });
     console.log(`rendered ${out}`);
   } catch (err) {
     failures++;

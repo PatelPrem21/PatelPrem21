@@ -158,6 +158,8 @@ async function main() {
     const moving = orbit.update();
     if (t < introUntil) orbit.damping = 0.035; else orbit.damping = 0.14;
     if (hover && !orbit.dragging) { updateHover(hover.x, hover.y); hover = null; }
+    // Capture mode renders only through its own settle loop below, then stops.
+    if (capture) return;
     const animating = !reducedMotion || scene.growing || moving || playing;
     if (needsRender || animating) {
       scene.render(t);
