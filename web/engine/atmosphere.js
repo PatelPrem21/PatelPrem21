@@ -90,7 +90,7 @@ export class Atmosphere {
 
     this.starMat.opacity = st.night;
     if (fog) {
-      mixColor(fog.color, '#9fb8cf', '#d9a77e', st.golden).lerp(tmpB.set('#0b1030'), st.night);
+      mixColor(fog.color, '#9fb8cf', '#d9a77e', st.golden).lerp(tmpB.set('#141c40'), st.night);
     }
     // The physical sky is HDR-bright, so daytime exposure sits well below 1.
     this.renderer.toneMappingExposure = 0.42 + 0.08 * st.golden + 0.75 * st.night;

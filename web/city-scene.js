@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Pipeline } from './engine/pipeline.js';
 import { Atmosphere } from './engine/atmosphere.js';
 import { createFacadeMaterial, facadeUniforms } from './engine/facade.js';
+import { createOcean, Harbour, createMainland } from './engine/scenery.js';
 import { GOLDEN_HOUR, NIGHT } from '../src/sun.js';
 import { BLOCK_W, BLOCK_D, CITY_COLS, LOT, STREET, FLOOR_H, GROUND_EXTRA, lotOffset } from '../src/mapping.js';
 import { buildCity, MATERIALS, rand01 } from '../src/city.js';
@@ -86,7 +87,7 @@ export class CityScene {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 900);
-    this.scene.fog = new THREE.Fog(0xcfdbe6, 90, 340);
+    this.scene.fog = new THREE.Fog(0xcfdbe6, 70, 300);
     this.atmosphere = new Atmosphere(this.scene, this.renderer, { shadowExtent: this.hx + 4 });
     this.atmosphere.setShadowMapSize(this.pipeline.tier.shadowMap);
     this.hourValue = GOLDEN_HOUR;
@@ -125,11 +126,10 @@ export class CityScene {
 
   #buildGround() {
     const { hx, hz } = this;
-    this.waterMat = new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0.1 });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), this.waterMat);
-    sea.rotation.x = -Math.PI / 2; sea.position.y = SEA_Y;
-    sea.receiveShadow = true;
-    this.scene.add(sea);
+    this.ocean = createOcean({ halfX: hx + ISLAND_MARGIN + 0.9, halfZ: hz + ISLAND_MARGIN + 0.8, radius: 2.6, seaY: SEA_Y });
+    this.scene.add(this.ocean.mesh);
+    this.harbour = new Harbour(this.scene, { halfX: hx + ISLAND_MARGIN, halfZ: hz + ISLAND_MARGIN + 0.8, seaY: SEA_Y });
+    this.mainland = createMainland(this.scene, { seaY: SEA_Y });
 
     const mk = (ex, ez, rad, depth, y, mat) => {
       const g = new THREE.ExtrudeGeometry(roundedRectShape(ex, ez, rad), { depth, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.12, bevelSegments: 2, curveSegments: 8 });
@@ -420,7 +420,13 @@ export class CityScene {
     this.pipeline.setNight(st.night);
     const th = blendTheme(this.themes.day, this.themes.night, st.night);
 
-    this.waterMat.color.set(th.waterDeep).multiplyScalar(0.8);
+    const ou = this.ocean.uniforms;
+    ou.uDeep.value.set('#0d3b52').lerp(_cb.set('#0b1a33'), st.night);
+    ou.uShallow.value.set('#2c8c94').lerp(_cb.set('#12304a'), st.night);
+    ou.uFoam.value.set('#e8f2f2').lerp(_cb.set('#3a4660'), st.night);
+    this.mainland.hills.material.color.set('#5f7a5a').lerp(_cb.set('#121826'), st.night * 0.9);
+    this.mainland.farMat.emissiveIntensity = 0.06 * st.night;
+    this.mainland.farMat.color.set('#7d8a99').lerp(_cb.set('#1a2036'), st.night);
     this.sandMat.color.set(th.sand);
     this.landMat.color.set(th.ground);
     this.asphaltMat.color.set(th.asphalt);
@@ -574,6 +580,8 @@ export class CityScene {
     this.carMesh.instanceMatrix.needsUpdate = true;
     this.heads.instanceMatrix.needsUpdate = true;
 
+    if (animate) this.ocean.uniforms.uTime.value = t * 0.001;
+    this.harbour.update(t, animate);
     if (this.rail && night && animate) this.railMat.emissiveIntensity = 0.65 + Math.sin(t * 0.002) * 0.15;
   }
 
