@@ -115,3 +115,9 @@ input[type="range"] { width: min(320px, 60vw); accent-color: var(--accent); min-
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+.group-label { font-size: 14px; color: var(--muted); }
+.seg { display: inline-flex; gap: 4px; }
+body.capture .top, body.capture .panel, body.capture .controls, body.capture .foot, body.capture .skip { display: none; }
+body.capture main { display: block; padding: 0; }
+body.capture .stage { border: 0; border-radius: 0; height: 100vh; }

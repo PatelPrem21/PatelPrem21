@@ -11,12 +11,12 @@ const TYPOLOGY_LABELS = { low: 'low-rise', mid: 'mid-rise', office: 'office bloc
 import { formatDate, describeWorld } from '../src/svg/describe.js';
 import { CityScene } from './city-scene.js';
 import { pickTier, adaptTier, TIERS } from '../src/quality.js';
+import { viewPresets, formatHour } from '../src/views.js';
+import { GOLDEN_HOUR, NIGHT, wrapHour } from '../src/sun.js';
 import { Orbit } from './orbit.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const HOME = { radius: 44, theta: 0.35, phi: 0.98 };
-const INTRO_FROM = { radius: 95, theta: -0.7, phi: 0.25 };
 
 async function loadData() {
   const params = new URLSearchParams(location.search);
@@ -108,8 +108,17 @@ async function main() {
   const forcedTier = TIERS[params.get('quality')] ? params.get('quality') : null;
   let tierChoice = forcedTier ?? 'auto';
   const scene = new CityScene(canvas, world, themes, { reducedMotion, tier: forcedTier ?? autoTier, capture: params.has('capture') });
-  const orbit = new Orbit(scene.camera, canvas, { target: [0, 1.4, -1.6], ...HOME });
-  orbit.limits = { minRadius: 6, maxRadius: 110, minPhi: 0.2, maxPhi: 1.42 };
+  // Focus on the tallest building (or the centre for an empty year).
+  let focus = { x: 0, z: 0, h: 1 };
+  scene.specs.forEach((sp, i) => { if (sp.height > focus.h) focus = { x: world.tiles[i].x, z: world.tiles[i].z, h: sp.height }; });
+  const presetsFor = () => viewPresets({ rows: world.rows, fov: scene.camera.fov, aspect: scene.camera.aspect || 16 / 9, focus });
+  let presets = presetsFor();
+  const startView = ['skyline', 'aerial', 'street'].includes(params.get('view')) ? params.get('view') : 'skyline';
+  const orbit = new Orbit(scene.camera, canvas, { target: [presets[startView].target.x, presets[startView].target.y, presets[startView].target.z], ...presets[startView].state });
+  orbit.limits = { minRadius: 1.5, maxRadius: 150, minPhi: 0.2, maxPhi: 1.5 };
+  let currentView = startView;
+  let lastInput = 0;
+  orbit.onInteract = () => { lastInput = performance.now(); currentView = null; syncViews(); };
 
   // --- Render loop: continuous while animating, on demand otherwise; stops when hidden.
   let rafId = 0;
@@ -143,6 +152,9 @@ async function main() {
     rafId = 0;
     if (debug) window.__isle.frames++;
     sampleFrame(t);
+    if (!reducedMotion && !capture && !playing && !orbit.dragging && t > introUntil && t - lastInput > 9000) {
+      orbit.goal.theta += 0.00035; // slow idle drift; any input stops it
+    }
     const moving = orbit.update();
     if (t < introUntil) orbit.damping = 0.035; else orbit.damping = 0.14;
     if (hover && !orbit.dragging) { updateHover(hover.x, hover.y); hover = null; }
@@ -162,25 +174,25 @@ async function main() {
   const ro = new ResizeObserver(() => {
     const r = canvas.getBoundingClientRect();
     scene.resize(Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height)));
-    const fit = scene.fitView(HOME.theta);
-    const atHome = Math.abs(orbit.goal.radius - orbit.home.radius) < 0.5 && Math.abs(orbit.goal.theta - orbit.home.theta) < 0.01;
-    orbit.home.radius = fit.radius;
-    orbit.home.theta = fit.theta;
-    orbit.limits.maxRadius = Math.max(110, fit.radius + 10);
-    if (atHome) { orbit.goal.radius = fit.radius; orbit.goal.theta = fit.theta; }
+    presets = presetsFor();
+    Object.assign(orbit.home, presets.skyline.state);
+    Object.assign(orbit.homeTarget, presets.skyline.target);
+    if (currentView) orbit.flyTo(presets[currentView].state, presets[currentView].target);
     requestRender();
   });
   ro.observe(canvas);
 
   // --- Intro
-  if (!reducedMotion) {
-    orbit.jumpTo(INTRO_FROM);
-    Object.assign(orbit.goal, HOME);
-    introUntil = performance.now() + 2600;
+  const capture = params.has('capture');
+  if (!reducedMotion && !capture) {
+    const a = presets.aerial.state;
+    orbit.jumpTo({ radius: a.radius * 1.5, theta: a.theta - 0.9, phi: 0.5 }, presets.aerial.target);
+    orbit.flyTo(presets[startView].state, presets[startView].target);
+    introUntil = performance.now() + 3200;
     scene.setVisibleWeeks(0);
-    scene.setVisibleWeeks(52);
+    scene.setVisibleWeeks(world.weeks);
   } else {
-    orbit.jumpTo(HOME);
+    orbit.jumpTo(presets[startView].state, presets[startView].target);
   }
 
   // --- Tooltip + keyboard cursor
@@ -267,24 +279,47 @@ async function main() {
   syncQuality();
 
   // --- Controls
+  canvas.addEventListener('keydown', () => { lastInput = performance.now(); });
   $('rot-l').addEventListener('click', () => orbit.rotate(0.35));
   $('rot-r').addEventListener('click', () => orbit.rotate(-0.35));
   $('zoom-in').addEventListener('click', () => orbit.zoom(-0.15));
   $('zoom-out').addEventListener('click', () => orbit.zoom(0.15));
-  $('reset').addEventListener('click', () => orbit.reset());
+  $('reset').addEventListener('click', () => showView('skyline'));
 
+  // --- View presets
+  const viewBtns = [...document.querySelectorAll('[data-view]')];
+  function syncViews() { for (const b of viewBtns) b.setAttribute('aria-pressed', String(b.dataset.view === currentView)); }
+  function showView(name) {
+    currentView = name;
+    lastInput = performance.now();
+    orbit.flyTo(presets[name].state, presets[name].target);
+    syncViews();
+  }
+  for (const b of viewBtns) b.addEventListener('click', () => showView(b.dataset.view));
+  syncViews();
+
+  // --- Time of day (slider) and the quick day/night toggle
   const modeBtn = $('mode');
-  function setMode(night) {
+  const tod = $('tod'); const todOut = $('tod-out');
+  function setHour(h) {
+    const hour = wrapHour(h);
+    scene.setTimeOfDay(hour);
+    const night = scene.nightFactor > 0.5;
     document.body.classList.toggle('night', night);
+    tod.value = String(hour);
+    todOut.textContent = formatHour(hour);
+    tod.setAttribute('aria-valuetext', formatHour(hour));
     modeBtn.setAttribute('aria-pressed', String(night));
     modeBtn.textContent = night ? '☀ Day' : '☾ Night';
-    modeBtn.setAttribute('aria-label', night ? 'Switch to day' : 'Switch to night');
-    scene.setMode(night ? 'night' : 'day');
+    modeBtn.setAttribute('aria-label', night ? 'Switch to day (golden hour)' : 'Switch to night');
     renderMix(world, night ? themes.night : themes.day);
     requestRender();
   }
-  modeBtn.addEventListener('click', () => setMode(modeBtn.getAttribute('aria-pressed') !== 'true'));
-  setMode(window.matchMedia('(prefers-color-scheme: dark)').matches);
+  modeBtn.addEventListener('click', () => setHour(scene.nightFactor > 0.5 ? GOLDEN_HOUR : NIGHT));
+  tod.addEventListener('input', () => setHour(Number(tod.value)));
+  const timeParam = params.get('time');
+  setHour(timeParam !== null && Number.isFinite(Number(timeParam)) ? Number(timeParam)
+    : window.matchMedia('(prefers-color-scheme: dark)').matches ? NIGHT : GOLDEN_HOUR);
 
   // --- Time-lapse
   const slider = $('weeks');
@@ -326,6 +361,17 @@ async function main() {
   });
 
   requestRender();
+
+  // CI capture mode: render a few settled frames, then signal readiness.
+  if (capture) {
+    document.body.classList.add('capture');
+    let n = 0;
+    const settle = () => {
+      scene.render(performance.now());
+      if (++n < 40) requestAnimationFrame(settle); else window.__isleforgeReady = true;
+    };
+    requestAnimationFrame(settle);
+  }
 }
 
 main().catch((err) => {

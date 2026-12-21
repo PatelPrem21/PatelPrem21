@@ -580,6 +580,21 @@ export class CityScene {
     this.carMesh.instanceMatrix.needsUpdate = true;
     this.heads.instanceMatrix.needsUpdate = true;
 
+    const tb = this.tankBody.instanceMatrix.array; const tr2 = this.tankRoof.instanceMatrix.array;
+    for (let k = 0; k < this.tanks.length; k++) {
+      const q = this.tanks[k]; const e = ease(g[tiles[q.owner].week]);
+      writeTS(tb, k * 16, q.x, q.y * e, q.z, q.r * e, q.h * e, q.r * e);
+      writeTS(tr2, k * 16, q.x, (q.y + q.h) * e, q.z, q.r * e, q.h * 0.45 * e, q.r * e);
+    }
+    this.tankBody.instanceMatrix.needsUpdate = true;
+    this.tankRoof.instanceMatrix.needsUpdate = true;
+    const am = this.antMesh.instanceMatrix.array;
+    for (let k = 0; k < this.ants.length; k++) {
+      const q = this.ants[k]; const e = ease(g[tiles[q.owner].week]);
+      writeTS(am, k * 16, q.x, q.y * e, q.z, 1, q.h * e, 1);
+    }
+    this.antMesh.instanceMatrix.needsUpdate = true;
+
     if (animate) this.ocean.uniforms.uTime.value = t * 0.001;
     this.harbour.update(t, animate);
     if (this.rail && night && animate) this.railMat.emissiveIntensity = 0.65 + Math.sin(t * 0.002) * 0.15;

@@ -67,7 +67,17 @@
     <input id="weeks" type="range" min="1" max="52" step="1" value="52">
   </div>
   <div class="group">
+    <span class="group-label" id="view-label">View</span>
+    <div role="group" aria-labelledby="view-label" class="seg">
+      <button type="button" data-view="skyline" aria-pressed="true">Skyline</button>
+      <button type="button" data-view="aerial" aria-pressed="false">Aerial</button>
+      <button type="button" data-view="street" aria-pressed="false">Street</button>
+    </div>
+  </div>
+  <div class="group">
     <button id="mode" type="button" aria-pressed="false">☾ Night</button>
+    <label for="tod" class="slider-label">Time <output id="tod-out" for="tod">17:15</output></label>
+    <input id="tod" type="range" min="0" max="23.75" step="0.25" value="17.25">
     <button id="rot-l" type="button" aria-label="Rotate left">⟲</button>
     <button id="rot-r" type="button" aria-label="Rotate right">⟳</button>
     <button id="zoom-in" type="button" aria-label="Zoom in">＋</button>
