@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Pipeline } from './engine/pipeline.js';
 import { Atmosphere } from './engine/atmosphere.js';
+import { createFacadeMaterial, facadeUniforms } from './engine/facade.js';
 import { GOLDEN_HOUR, NIGHT } from '../src/sun.js';
 import { BLOCK_W, BLOCK_D, CITY_COLS, LOT, STREET, FLOOR_H, GROUND_EXTRA, lotOffset } from '../src/mapping.js';
 import { buildCity, MATERIALS, rand01 } from '../src/city.js';
@@ -31,71 +32,6 @@ function roundedRectShape(hx, hz, r) {
   s.lineTo(-hx + r, hz); s.quadraticCurveTo(-hx, hz, -hx, hz - r);
   s.lineTo(-hx, -hz + r); s.quadraticCurveTo(-hx, -hz, -hx + r, -hz);
   return s;
-}
-
-/** Inject procedural facades into MeshStandardMaterial. */
-function facadeMaterial(uniforms) {
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.0 });
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        attribute vec3 aSize; attribute vec4 aParams;
-        varying vec3 vLocal; varying vec3 vObjN; varying vec4 vParams; varying vec3 vSize;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vLocal = vec3(transformed.x * aSize.x, transformed.y * aSize.y, transformed.z * aSize.z);
-        vObjN = normal; vParams = aParams; vSize = aSize;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        uniform float uNight; uniform vec3 uWin[4]; uniform vec3 uLit; uniform vec3 uRoof; uniform vec3 uShop;
-        varying vec3 vLocal; varying vec3 vObjN; varying vec4 vParams; varying vec3 vSize;
-        float h12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float winMask = 0.0; float litMask = 0.0; float isGlass = 0.0;
-        int matId = int(vParams.x + 0.5);
-        float kind = vParams.y;
-        if (vObjN.y > 0.5) {
-          diffuseColor.rgb = uRoof;
-        } else if (abs(vObjN.y) < 0.5 && kind != 1.0) {
-          bool alongZ = abs(vObjN.x) > 0.5;
-          float u = alongZ ? vLocal.z : vLocal.x;
-          float halfW = (alongZ ? vSize.z : vSize.x) * 0.5;
-          float yAbs = vParams.w + vLocal.y;
-          isGlass = (matId == 0 || kind == 2.0) ? 1.0 : 0.0;
-          float colW = isGlass > 0.5 ? 0.075 : 0.095;
-          float fu = (u + halfW) / colW;
-          float col = floor(fu); float fx = fract(fu);
-          bool edge = abs(u) > halfW - 0.025;
-          if (yAbs < ${(GROUND_EXTRA + FLOOR_H).toFixed(3)}) {
-            float gy = yAbs / ${(GROUND_EXTRA + FLOOR_H).toFixed(3)};
-            winMask = (!edge && gy > 0.08 && gy < 0.82 && fract(fu * 0.5) > 0.08) ? 1.0 : 0.0;
-            litMask = h12(vec2(col, vParams.z)) < 0.75 ? 1.0 : 0.0;
-            diffuseColor.rgb = mix(diffuseColor.rgb, uShop, winMask);
-          } else {
-            float fv = (yAbs - ${GROUND_EXTRA.toFixed(3)}) / ${FLOOR_H.toFixed(3)};
-            float fl = floor(fv); float fy = fract(fv);
-            if (isGlass > 0.5) {
-              winMask = (!edge && fx > 0.05 && fx < 0.95 && fy > 0.16 && fy < 0.94) ? 1.0 : 0.0;
-            } else {
-              winMask = (!edge && fx > 0.24 && fx < 0.76 && fy > 0.24 && fy < 0.8) ? 1.0 : 0.0;
-              if (fy < 0.07) diffuseColor.rgb *= 0.82;
-            }
-            float r = h12(vec2(col * 1.7 + vParams.z, fl * 3.1 + (alongZ ? 7.0 : 0.0)));
-            litMask = r < 0.3 ? (0.55 + 0.45 * fract(r * 37.0)) : 0.0;
-            vec3 winCol = kind == 2.0 ? uWin[0] : uWin[matId];
-            diffuseColor.rgb = mix(diffuseColor.rgb, winCol, winMask);
-          }
-        }`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.08, winMask * mix(0.6, 1.0, isGlass));`)
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor = mix(metalnessFactor, 0.85, winMask * isGlass * (1.0 - uNight));`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        vec3 litTone = mix(uLit, vec3(0.78, 0.88, 1.0), step(0.8, fract(litMask * 13.0)));
-        totalEmissiveRadiance += litTone * winMask * litMask * uNight * 1.6;`);
-  };
-  mat.customProgramCacheKey = () => 'isleforge-facade-v1';
-  return mat;
 }
 
 /** Blend two theme palettes (hex strings, nested objects, arrays) by k ∈ [0,1]. */
@@ -139,13 +75,8 @@ export class CityScene {
     this.hourValue = GOLDEN_HOUR;
     this.nightFactor = 0;
 
-    this.facadeUniforms = {
-      uNight: { value: 0 },
-      uWin: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()] },
-      uLit: { value: new THREE.Color('#ffcf7a') },
-      uRoof: { value: new THREE.Color() },
-      uShop: { value: new THREE.Color('#2a3540') },
-    };
+    this.facadeUniforms = facadeUniforms();
+    this.facadeUniforms.uInteriors.value = this.pipeline.tier.interiors ? 1 : 0;
 
     this.#buildGround();
     this.#buildBuildings();
@@ -166,6 +97,7 @@ export class CityScene {
   setTier(name) {
     const t = this.pipeline.setTier(name);
     this.atmosphere.setShadowMapSize(t.shadowMap);
+    this.facadeUniforms.uInteriors.value = t.interiors ? 1 : 0;
     return t;
   }
 
@@ -270,7 +202,7 @@ export class CityScene {
     });
     geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(size, 3));
     geo.setAttribute('aParams', new THREE.InstancedBufferAttribute(params, 4));
-    this.facadeMat = facadeMaterial(this.facadeUniforms);
+    this.facadeMat = createFacadeMaterial(this.facadeUniforms);
     this.buildings = new THREE.InstancedMesh(geo, this.facadeMat, n);
     this.buildings.count = parts.length;
     this.buildings.castShadow = true; this.buildings.receiveShadow = true;
