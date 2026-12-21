@@ -10,6 +10,7 @@ import { MATERIAL_FOR } from '../src/city.js';
 const TYPOLOGY_LABELS = { low: 'low-rise', mid: 'mid-rise', office: 'office block', tower: 'tower' };
 import { formatDate, describeWorld } from '../src/svg/describe.js';
 import { CityScene } from './city-scene.js';
+import { pickTier, adaptTier, TIERS } from '../src/quality.js';
 import { Orbit } from './orbit.js';
 
 const $ = (id) => document.getElementById(id);
@@ -97,8 +98,16 @@ async function main() {
     return;
   }
 
-  const lowPower = window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
-  const scene = new CityScene(canvas, world, themes, { reducedMotion, lowPower });
+  const params = new URLSearchParams(location.search);
+  const autoTier = pickTier({
+    coarsePointer: window.matchMedia('(pointer: coarse)').matches,
+    cores: navigator.hardwareConcurrency ?? 8,
+    memoryGB: navigator.deviceMemory ?? 8,
+    smallScreen: Math.min(screen.width, screen.height) < 600,
+  });
+  const forcedTier = TIERS[params.get('quality')] ? params.get('quality') : null;
+  let tierChoice = forcedTier ?? 'auto';
+  const scene = new CityScene(canvas, world, themes, { reducedMotion, tier: forcedTier ?? autoTier, capture: params.has('capture') });
   const orbit = new Orbit(scene.camera, canvas, { target: [0, 1.4, -1.6], ...HOME });
   orbit.limits = { minRadius: 6, maxRadius: 110, minPhi: 0.2, maxPhi: 1.42 };
 
@@ -115,9 +124,25 @@ async function main() {
   const debug = new URLSearchParams(location.search).has('debug');
   if (debug) window.__isle = { scene, orbit, frames: 0 };
 
+  // Adaptive quality: sample frame times into a fixed ring buffer and step down if consistently slow.
+  const frameTimes = new Float32Array(90);
+  let ftCount = 0; let lastT = 0;
+  function sampleFrame(t) {
+    const dt = lastT ? t - lastT : 0;
+    lastT = t;
+    if (tierChoice !== 'auto' || t < introUntil || document.hidden || dt <= 0 || dt > 250) return;
+    frameTimes[ftCount++ % frameTimes.length] = dt;
+    if (ftCount >= frameTimes.length * 2) {
+      ftCount = 0;
+      const next = adaptTier(scene.pipeline.tierName, Array.from(frameTimes));
+      if (next !== scene.pipeline.tierName) { scene.setTier(next); syncQuality(); }
+    }
+  }
+
   function frame(t) {
     rafId = 0;
     if (debug) window.__isle.frames++;
+    sampleFrame(t);
     const moving = orbit.update();
     if (t < introUntil) orbit.damping = 0.035; else orbit.damping = 0.14;
     if (hover && !orbit.dragging) { updateHover(hover.x, hover.y); hover = null; }
@@ -225,6 +250,21 @@ async function main() {
     else handled = false;
     if (handled) e.preventDefault();
   });
+
+  // --- Quality
+  const qualitySel = $('quality');
+  function syncQuality() {
+    qualitySel.value = tierChoice;
+    qualitySel.title = `Using ${TIERS[scene.pipeline.tierName].label}`;
+  }
+  qualitySel.addEventListener('change', () => {
+    tierChoice = qualitySel.value;
+    scene.setTier(tierChoice === 'auto' ? autoTier : tierChoice);
+    ftCount = 0;
+    syncQuality();
+    requestRender();
+  });
+  syncQuality();
 
   // --- Controls
   $('rot-l').addEventListener('click', () => orbit.rotate(0.35));

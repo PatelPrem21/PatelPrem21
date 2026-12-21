@@ -7,6 +7,9 @@
 <meta name="description" content="An interactive 3D island city generated from a year of GitHub contributions. Made by Prem Patel.">
 <meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
 <link rel="modulepreload" href="vendor/three.module.js">
 </head>
 <body>
@@ -70,6 +73,13 @@
     <button id="zoom-in" type="button" aria-label="Zoom in">＋</button>
     <button id="zoom-out" type="button" aria-label="Zoom out">－</button>
     <button id="reset" type="button">Reset view</button>
+    <label for="quality" class="slider-label">Quality</label>
+    <select id="quality">
+      <option value="auto">Auto</option>
+      <option value="high">High</option>
+      <option value="medium">Medium</option>
+      <option value="low">Low</option>
+    </select>
   </div>
   <p id="world-help" class="help">Drag to orbit, scroll or pinch to zoom, hover a building or park for its date. Keyboard: focus the world, then use the arrow keys to move by day (left and right) or by week (up and down), Q and E to rotate, and + and − to zoom.</p>
 </section>

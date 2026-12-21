@@ -3,7 +3,10 @@
 // shader, so there are no textures to load. The frame loop writes straight
 // into preallocated typed arrays: no allocation per frame.
 
-import * as THREE from './vendor/three.module.js';
+import * as THREE from 'three';
+import { Pipeline } from './engine/pipeline.js';
+import { Atmosphere } from './engine/atmosphere.js';
+import { GOLDEN_HOUR, NIGHT } from '../src/sun.js';
 import { BLOCK_W, BLOCK_D, CITY_COLS, LOT, STREET, FLOOR_H, GROUND_EXTRA, lotOffset } from '../src/mapping.js';
 import { buildCity, MATERIALS, rand01 } from '../src/city.js';
 
@@ -11,10 +14,6 @@ const GROW_MS = 600;
 const SEA_Y = -0.32;
 const ISLAND_MARGIN = 1.7;
 
-const SKY = {
-  day: { top: '#5f97d1', horizon: '#dfe9f2', sun: '#fff4dc', fog: '#dbe6ee', hemiSky: '#dcecff', hemiGround: '#a89a86', hemi: 0.9, sunI: 2.6, sunColor: '#fff1d6', exposure: 1.0, night: 0 },
-  night: { top: '#050816', horizon: '#26336b', sun: '#9fb1ff', fog: '#141d42', hemiSky: '#7d8fe0', hemiGround: '#2a2c48', hemi: 1.1, sunI: 0.9, sunColor: '#a9bbff', exposure: 1.15, night: 1 },
-};
 
 /** Write a translate+scale matrix into a Float32Array at offset o (column-major). */
 function writeTS(a, o, x, y, z, sx, sy, sz) {
@@ -99,8 +98,25 @@ function facadeMaterial(uniforms) {
   return mat;
 }
 
+/** Blend two theme palettes (hex strings, nested objects, arrays) by k ∈ [0,1]. */
+const _ca = new THREE.Color(); const _cb = new THREE.Color();
+function blendTheme(a, b, k) {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  if (typeof a === 'string' && /^#[0-9a-f]{6}$/i.test(a) && typeof b === 'string') {
+    return `#${_ca.set(a).lerp(_cb.set(b), k).getHexString()}`;
+  }
+  if (Array.isArray(a)) return a.map((v, i) => blendTheme(v, b[i] ?? v, k));
+  if (a && typeof a === 'object') {
+    const out = {};
+    for (const key of Object.keys(a)) out[key] = blendTheme(a[key], b?.[key] ?? a[key], k);
+    return out;
+  }
+  return k < 0.5 ? a : b;
+}
+
 export class CityScene {
-  constructor(canvas, world, themes, { reducedMotion = false, lowPower = false } = {}) {
+  constructor(canvas, world, themes, { reducedMotion = false, tier = 'high', capture = false } = {}) {
     this.world = world;
     this.themes = themes; // { day, night }
     this.reducedMotion = reducedMotion;
@@ -112,29 +128,16 @@ export class CityScene {
     this.hx = (CITY_COLS * BLOCK_W) / 2;
     this.hz = (world.rows * BLOCK_D) / 2;
 
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(lowPower ? 1.5 : 2, window.devicePixelRatio || 1));
-    r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.pipeline = new Pipeline(canvas, tier, { preserveDrawingBuffer: capture });
+    this.renderer = this.pipeline.renderer;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(38, 1, 0.3, 600);
-    this.scene.fog = new THREE.Fog(0xffffff, 70, 220);
-
-    this.hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
-    this.sun = new THREE.DirectionalLight(0xffffff, 2);
-    this.sun.position.set(-26, 34, 18);
-    this.sun.castShadow = true;
-    const sz = lowPower ? 1024 : 2048;
-    this.sun.shadow.mapSize.set(sz, sz);
-    const sc = this.sun.shadow.camera;
-    sc.left = -this.hx - 6; sc.right = this.hx + 6; sc.top = this.hz + 16; sc.bottom = -this.hz - 16;
-    sc.near = 1; sc.far = 140;
-    this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.normalBias = 0.02;
-    this.scene.add(this.hemi, this.sun, this.sun.target);
+    this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 900);
+    this.scene.fog = new THREE.Fog(0xcfdbe6, 90, 340);
+    this.atmosphere = new Atmosphere(this.scene, this.renderer, { shadowExtent: this.hx + 4 });
+    this.atmosphere.setShadowMapSize(this.pipeline.tier.shadowMap);
+    this.hourValue = GOLDEN_HOUR;
+    this.nightFactor = 0;
 
     this.facadeUniforms = {
       uNight: { value: 0 },
@@ -144,7 +147,6 @@ export class CityScene {
       uShop: { value: new THREE.Color('#2a3540') },
     };
 
-    this.#buildSky();
     this.#buildGround();
     this.#buildBuildings();
     this.#buildTrees();
@@ -155,35 +157,19 @@ export class CityScene {
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
     this.tmpV = new THREE.Vector3();
-    this.setMode('day');
+    this.pipeline.attach(this.scene, this.camera);
+    this.setTimeOfDay(GOLDEN_HOUR);
     this.updateMatrices(0);
   }
 
+  /** Switch quality tier at runtime (pixel ratio, shadows, post effects). */
+  setTier(name) {
+    const t = this.pipeline.setTier(name);
+    this.atmosphere.setShadowMapSize(t.shadowMap);
+    return t;
+  }
+
   // ---------- construction ----------
-
-  #buildSky() {
-    this.skyUniforms = { uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(-26, 34, 18).normalize() } };
-    const skyMat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyUniforms,
-      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uSun; uniform vec3 uSunDir; varying vec3 vDir;
-        void main(){ float h = clamp(vDir.y, 0.0, 1.0); vec3 c = mix(uHorizon, uTop, pow(h, 0.55));
-        float s = max(dot(normalize(vDir), uSunDir), 0.0); c += uSun * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.18);
-        gl_FragColor = vec4(c, 1.0); }`,
-    });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), skyMat);
-    this.scene.add(this.sky);
-    // Environment maps for reflections on glass and water: one per mode, made once.
-    this.pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envScene = new THREE.Scene();
-    this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), skyMat));
-    this.envMaps = {};
-  }
-
-  #envFor(mode) {
-    if (!this.envMaps[mode]) this.envMaps[mode] = this.pmrem.fromScene(this.envScene, 0.02).texture;
-    return this.envMaps[mode];
-  }
 
   #buildGround() {
     const { hx, hz } = this;
@@ -399,19 +385,19 @@ export class CityScene {
 
   // ---------- state ----------
 
+  /** Compatibility: day = golden hour, night = 22:30. */
   setMode(mode) {
-    this.mode = mode;
-    const p = SKY[mode];
-    const th = mode === 'day' ? this.themes.day : this.themes.night;
-    this.skyUniforms.uTop.value.set(p.top);
-    this.skyUniforms.uHorizon.value.set(p.horizon);
-    this.skyUniforms.uSun.value.set(p.sun);
-    this.scene.environment = this.#envFor(mode);
-    this.scene.environmentIntensity = mode === 'day' ? 0.9 : 0.6;
-    this.scene.fog.color.set(p.fog);
-    this.hemi.color.set(p.hemiSky); this.hemi.groundColor.set(p.hemiGround); this.hemi.intensity = p.hemi;
-    this.sun.color.set(p.sunColor); this.sun.intensity = p.sunI;
-    this.renderer.toneMappingExposure = p.exposure;
+    this.setTimeOfDay(mode === 'night' ? NIGHT : GOLDEN_HOUR);
+  }
+
+  /** Drive sun, sky, lights, palette and window lights from an hour (0–24). */
+  setTimeOfDay(hour) {
+    const st = this.atmosphere.setHour(hour, { fog: this.scene.fog });
+    this.hourValue = st.hour;
+    this.nightFactor = st.night;
+    this.mode = st.night > 0.5 ? 'night' : 'day';
+    this.pipeline.setNight(st.night);
+    const th = blendTheme(this.themes.day, this.themes.night, st.night);
 
     this.waterMat.color.set(th.waterDeep).multiplyScalar(0.8);
     this.sandMat.color.set(th.sand);
@@ -425,7 +411,7 @@ export class CityScene {
     this.spireMat.color.set(th.spire);
 
     const u = this.facadeUniforms;
-    u.uNight.value = p.night;
+    u.uNight.value = st.night;
     MATERIALS.forEach((m, i) => u.uWin.value[i].set(th.materials[m].win));
     u.uRoof.value.set(th.roof);
     u.uLit.value.set(th.litWindow);
@@ -440,7 +426,7 @@ export class CityScene {
     this.trees.forEach((t, i) => this.canopies.setColorAt(i, c.set(th.trees[Math.floor(rand01('tree', i) * th.trees.length)])));
     if (this.canopies.instanceColor) this.canopies.instanceColor.needsUpdate = true;
 
-    const night = p.night > 0.5;
+    const night = st.night > 0.5;
     this.lampHeadMat.color.set(night ? th.lamp : '#d9d4c3');
     this.poolMat.color.set(th.lamp);
     this.poolMat.opacity = night ? 0.45 : 0;
@@ -513,7 +499,7 @@ export class CityScene {
       writeTS(aa, k * 16, av.x, av.y * e + 0.04, av.z, e, e, e);
     }
     this.aviationMesh.instanceMatrix.needsUpdate = true;
-    const night = this.mode === 'night';
+    const night = this.nightFactor > 0.5;
     this.aviationMat.opacity = animate ? (Math.sin(t * 0.004) > 0.6 ? 1 : (night ? 0.18 : 0.35)) : 1;
 
     const ta = this.trunks.instanceMatrix.array; const ca = this.canopies.instanceMatrix.array;
@@ -595,7 +581,7 @@ export class CityScene {
   }
 
   resize(w, h) {
-    this.renderer.setSize(w, h, false);
+    this.pipeline.setSize(w, h);
     this.camera.aspect = w / Math.max(1, h);
     this.camera.updateProjectionMatrix();
   }
@@ -617,6 +603,7 @@ export class CityScene {
   render(t) {
     this.time = t;
     this.updateMatrices(t);
-    this.renderer.render(this.scene, this.camera);
+    if (!this.reducedMotion) this.atmosphere.tick(t);
+    this.pipeline.render();
   }
 }
