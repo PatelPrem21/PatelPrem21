@@ -367,7 +367,7 @@ async function main() {
     document.body.classList.add('capture');
     let n = 0;
     const settle = () => {
-      scene.render(performance.now());
+      scene.render(40000); // fixed clock: same data → same image
       if (++n < 40) requestAnimationFrame(settle); else window.__isleforgeReady = true;
     };
     requestAnimationFrame(settle);

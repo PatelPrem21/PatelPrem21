@@ -17,14 +17,26 @@
 ---
 
 <p align="center">
+  <a href="https://patelprem21.github.io/PatelPrem21/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://patelprem21.github.io/PatelPrem21/renders/isleforge-night.jpg">
+      <img src="https://patelprem21.github.io/PatelPrem21/renders/isleforge-day.jpg" alt="A real-time 3D render of my Isleforge city at golden hour: one city block per week, towers on my busiest days, parks on quiet days, surrounded by ocean" width="100%">
+    </picture>
+  </a>
+  <br>
+  <sub>Rendered every day from my real public activity by a GitHub Action (headless Chromium + three.js). Click it to fly around the live 3D city.</sub>
+</p>
+
+<details>
+<summary><b>Animated, README-safe SVG version</b></summary>
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/isleforge-nightfall.svg">
     <source media="(prefers-color-scheme: light)" srcset="assets/isleforge-dawn.svg">
-    <img src="assets/isleforge.svg" alt="Isleforge city generated from my last 52 weeks on GitHub: one city block per week, taller buildings on busier days, parks on quiet days" width="100%">
+    <img src="assets/isleforge.svg" alt="Isleforge city as an animated SVG illustration" width="100%">
   </picture>
-  <br>
-  <sub>My real public activity, rebuilt every day by a GitHub Action. Hover a building in the <a href="https://patelprem21.github.io/PatelPrem21/">3D version</a> to see its day.</sub>
 </p>
+</details>
 
 ## ✨ What it is
 
@@ -33,8 +45,8 @@ Isleforge turns a GitHub contribution year into a city on an island, in two form
 | | Interactive 3D city | README SVG |
 |---|---|---|
 | Where | GitHub Pages (`web/`) | Your profile README (`assets/*.svg`) |
-| Tech | Three.js 0.187.0, **vendored and pinned** in `web/vendor/`, with procedural facades drawn in a custom shader | Plain SVG + CSS animation, **no JavaScript** |
-| You can | orbit, zoom, hover any building, scrub a time-lapse, switch day/night (lit offices, headlights, street lamps) | look at it and read its `aria-label` |
+| Tech | Three.js 0.187.0 + official add-ons, **vendored and pinned** in `web/vendor/`; physical sky, ambient occlusion, bloom, interior-mapped windows | Plain SVG + CSS animation, **no JavaScript** |
+| You can | fly Skyline / Aerial / Street views, hover any building, scrub the time of day and a week-by-week time-lapse | look at it and read its `aria-label` |
 | Rebuilt | whenever the data changes | daily, by a GitHub Action |
 
 ## 🗺 How the city is mapped
@@ -74,6 +86,12 @@ consecutive weeks are always neighbours: the oldest week is at the back left.
 | `nightfall` | Dark pages. Lit office windows, headlights and street lamps. |
 
 All text in every theme is on a chip with **≥ 4.5:1 contrast** (checked in the tests).
+
+### Scenery (not data)
+
+The ocean, beach, pier, boats, distant hills and far skyline exist only to make the island feel like a
+real place. They sit **outside the island** and never encode anything. Everything *on* the island's
+city grid comes from your data.
 
 ## 🚀 Quick start
 
@@ -196,28 +214,33 @@ What it **cannot** show, and how Isleforge handles that:
   error, use the `ISLEFORGE_TOKEN` fallback above.
 - **Private contributions.** See the warning above. I haven't tested exactly when GitHub folds
   private counts into the calendar for different token types.
-- **Image caching.** GitHub serves README images through its image proxy, so a fresh SVG can take
+- **Image caching.** GitHub serves README images through its image proxy, so a fresh image can take
   a while to appear.
+- **The README render can fall back.** GitHub's runners have no GPU, so the render uses software WebGL.
+  If that fails or times out, the published image is a screenshot of the SVG instead (the workflow
+  log says so). The render shows the default Skyline view at 17:30 and 21:00.
 - **Sample data is fiction.** It's generated from a seeded random number generator and is labelled
   **SAMPLE DATA** in the SVG, the page title, the page header and the `aria-label`.
 
 ## ♿ Accessibility & performance
 
-- Every control is a real button, slider or link, with a visible focus ring. The 3D city is keyboard-operable:
-  arrow keys move between days (and announce them in a live region, for example "Dec 14, 2026 · 24 contributions ·
-  glass tower, 41 storeys"), <kbd>Q</kbd>/<kbd>E</kbd> rotate, <kbd>+</kbd>/<kbd>−</kbd> zoom.
-- `prefers-reduced-motion` turns off the SVG animation (traffic, blinking lights, waves), the 3D camera
-  intro, the grow-in, the traffic and the tree sway, and the page then renders only when something changes.
-- The SVG has `role="img"`, a `<title>` and an `aria-label` with the stats. Every lot has its own
-  `<title>` (date, count, storeys, material).
-- **One draw call for every building in the city.** Windows, storefronts and lit offices are drawn
-  procedurally in a shader on a single instanced mesh, so there are no textures. Trees, cars, lamps and
-  lane markings are instanced too, for about 30 draw calls in total including shadows.
+- Every control is a real button, slider, select or link, with a visible focus ring. The 3D city is
+  keyboard-operable: arrow keys move between days (announced in a live region, for example
+  "Dec 14, 2026 · 24 contributions · glass tower, 41 storeys"), <kbd>Q</kbd>/<kbd>E</kbd> rotate,
+  <kbd>+</kbd>/<kbd>−</kbd> zoom. The time-of-day slider announces the time.
+- `prefers-reduced-motion` turns off the SVG animation, the fly-in intro, the idle orbit, the grow-in,
+  traffic, waves, boats and tree sway, and the page then renders only when something changes.
+- **Rendering**: physical sky and sun driven by the time of day, ambient occlusion (GTAO), bloom on
+  lights at night, SMAA, AgX tone mapping, soft sun shadows, sky reflections on glass and water.
+- **One draw call for every building.** Windows, interior rooms, blinds, storefronts and weathering are
+  drawn procedurally in a shader on a single instanced mesh, so there are no textures. Trees, cars,
+  street lights, crosswalks, water towers and boats are instanced too.
+- **Quality tiers** (Auto / High / Medium / Low): Auto picks from the device and steps down if
+  frames are consistently slow. Low turns off AO, bloom, SMAA and interiors and uses a 1024 shadow map.
 - The frame loop writes straight into preallocated matrix buffers (no allocation per frame) and **stops
-  when the tab is hidden**. On touch devices and low-core machines, pixel ratio is capped at 1.5 and the
-  shadow map at 1024.
-- Measured locally on a laptop: about 0.1–0.25 ms of CPU per frame (submitting draw calls, not GPU time).
-  I haven't measured it on a phone.
+  when the tab is hidden**.
+- Measured on a laptop in Chrome: about 1 ms of CPU per frame at High (submitting work, not GPU time).
+  **I haven't measured real FPS on a phone or a low-end GPU.**
 - If WebGL is missing, the page shows the SVG instead.
 
 ## 🧱 Project layout
@@ -232,7 +255,13 @@ src/mapping.js         activity → city layout and storeys (shared by the SVG a
 src/city.js            procedural architecture: typologies, setbacks, roofs, spires
 src/themes.js          dawn · nightfall · tidewater
 src/svg/render.js      the README SVG
-web/                   the interactive 3D city (+ vendored three.js 0.187.0, MIT)
+web/city-scene.js      the 3D city (buildings, streets, trees, traffic, streak features)
+web/engine/            render pipeline, sky and sun, facade shader, ocean and scenery
+web/vendor/            three.js 0.187.0 + add-ons (MIT), unmodified
+src/sun.js             time of day → sun position and lighting factors
+src/views.js           camera presets (Skyline, Aerial, Street)
+src/quality.js         quality tiers and adaptive selection
+scripts/capture.mjs    CI-only: renders the README images with headless Chromium
 test/                  node --test suites
 ```
 
@@ -244,6 +273,10 @@ test/                  node --test suites
 - [x] Interactive 3D city: procedural facades, shadows, traffic, day/night, time-lapse, keyboard cursor
 - [x] Daily rebuild + Pages deploy workflows
 - [x] Verify built-in `GITHUB_TOKEN` access (works for public data)
+- [x] Physical sky, time of day, ambient occlusion, bloom, interior-mapped windows
+- [x] Ocean, harbour and mainland scenery; Skyline / Aerial / Street views
+- [x] Daily real 3D render for the README (CI, headless Chromium)
+- [ ] Reflections of city lights in the water (planar reflections)
 - [ ] Street names and a minimap
 - [ ] Per-day activity mix (if the paged contributions API proves reliable)
 - [ ] Multi-year mode: one island city per year

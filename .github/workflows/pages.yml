@@ -45,6 +45,20 @@ jobs:
           <a href="web/">Open Isleforge</a>
           HTML
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Real 3D renders for the README, published with the site (not committed,
+      # so the repository doesn't grow every day). Playwright is CI-only.
+      - name: Render README images
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          npm i --no-save --no-package-lock playwright@1.66.1
+          npx playwright install --with-deps chromium
+          node scripts/capture.mjs _site _site/renders
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
